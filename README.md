@@ -6,7 +6,7 @@ site, database and accounts.
 
 ## What's inside
 
-- **Rooms**: prayer, Bible study or quiet time, in a stone chapel, a prayer garden or a house church. Join with an 8-character code or link.
+- **Rooms**: prayer, Bible study or quiet time, in a courtyard chapel, a prayer garden or a living room. Join with an 8-character code or link.
 - **Characters**: 12 people, drawn from four sides and in six poses (walk, sit, wave, pray, worship, read).
 - **Prayer wall**: share a request (with or without your name) and see when someone has prayed. Requests disappear after 30 days.
 - **Read together**: the host steps through a passage (WEB or KJV) and it changes on every screen. "See it on the map" opens it in Bible Atlas.
@@ -17,7 +17,7 @@ site, database and accounts.
 ## Built with
 
 Next.js 15, React 19, Supabase (Postgres with row-level security, Realtime, Vault, pg_cron), WebRTC, web push.
-The rooms are pixel art drawn in code on a canvas (`lib/rooms`). The twenty characters are pictures (`public/people`), animated by `lib/avatar.ts`.
+The rooms are pictures (`public/rooms`), each with a plan of where people can walk and sit and what stands in front of them (`lib/rooms`), drawn by `lib/roomworld.ts`. The twenty characters are pictures (`public/people`), animated by `lib/avatar.ts`.
 
 ## Set up
 

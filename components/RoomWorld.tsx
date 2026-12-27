@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { roomMap, drawRoom, path, free, nearSpot, seatAt, T, type Body, type Style, type SpotKind } from "@/lib/roomworld";
+import { roomMap, drawRoom, path, free, nearSpot, besideSpot, seatAt, tapped, T, type Body, type Style, type SpotKind } from "@/lib/roomworld";
 import { cleanLook, lookFor, EMOTES, type Dir, type Act } from "@/lib/avatar";
 import type { Person, Message } from "@/lib/rooms";
 import { PlusIcon, Minus, HandWaving } from "./icons";
@@ -24,7 +24,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
   /** the panel over the bottom of the room (a phone's bottom sheet): now, and at its middle height */
   inset?: { current: { now: number; mid: number } };
   onSpot: (k: SpotKind) => void;
-  /** who is close (about 3 tiles) and who is still around (about 7 tiles), checked a few times a second */
+  /** who is close (about a body length) and who is still around (about a third of the room), checked a few times a second */
   onNear?: (near: string[], around: string[]) => void;
   bus?: { current: Bus };
   onBus?: (event: string, payload: Record<string, unknown>) => void;
@@ -124,9 +124,8 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
   const stick = useRef({ x: 0, y: 0 });
   const stickEl = useRef<HTMLDivElement>(null), knobEl = useRef<HTMLSpanElement>(null), ctlEl = useRef<HTMLDivElement>(null);
   const zoomBy = (d: number) => {
-    const c = cam.current, dpr = Math.min(3, window.devicePixelRatio || 1), z = Math.round((c.zoom ?? c.def) * dpr);
-    const step = Math.max(1, Math.round(z * 0.2));
-    c.zoom = Math.max(c.min, Math.min(c.max, (z + d * step) / dpr));
+    const c = cam.current;
+    c.zoom = Math.max(c.min, Math.min(c.max, (c.zoom ?? c.def) * (d > 0 ? 1.2 : 1 / 1.2)));
   };
 
   // keys: arrows or WASD to walk, X / E / Enter to use what you are next to
@@ -169,7 +168,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
         if (Math.abs(ex) > Math.abs(ey)) b.dir = ex > 0 ? 3 : 2; else if (d > 0.5) b.dir = ey > 0 ? 0 : 1;
       } else if (dx || dy) {
         const n = Math.hypot(dx, dy), pace = sm > 0.2 && !k.size ? Math.min(1, sm) : 1; dx = (dx / n) * pace; dy = (dy / n) * pace;
-        const nx = b.x + dx * sp, ny = b.y + dy * sp, fw = 4;
+        const nx = b.x + dx * sp, ny = b.y + dy * sp, fw = 2.5;
         if (free(map, nx + Math.sign(dx) * fw, b.y) && free(map, nx + Math.sign(dx) * fw, b.y - 3)) b.x = nx;
         if (free(map, b.x - fw, ny + (dy > 0 ? 1 : -3)) && free(map, b.x + fw, ny + (dy > 0 ? 1 : -3))) b.y = ny;
         b.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 2) : (dy > 0 ? 0 : 1);
@@ -179,7 +178,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
         if (b.actUntil && now > b.actUntil) { b.act = null; b.actUntil = 0; }
         // settle onto a seat, facing the way it faces
         const sd = seatAt(map, b.x, b.y);
-        if (sd !== null) { b.x += ((Math.floor(b.x / T) + 0.5) * T - b.x) * 0.3; b.y += ((Math.floor(b.y / T) + 0.8) * T - b.y) * 0.3; b.dir = sd; }
+        if (sd) { b.x += ((Math.floor(b.x / T) + 0.5) * T - b.x) * 0.3; b.y += ((Math.floor(b.y / T) + 0.8) * T - b.y) * 0.3; b.dir = sd.dir; }
       }
       if (b.moving && b.act) { b.act = null; b.actUntil = 0; }
       for (const r of others.current.values()) {
@@ -197,9 +196,9 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
         const near: string[] = [], around: string[] = [];
         for (const r of others.current.values()) {
           if (blockedSet.has(r.id)) continue;
-          const d = Math.hypot(r.x - b.x, r.y - b.y) / T;
-          if (d < 3.2) near.push(r.id);
-          if (d < 7) around.push(r.id);
+          const d = Math.hypot(r.x - b.x, r.y - b.y);
+          if (d < 51) near.push(r.id);
+          if (d < 112) around.push(r.id);
         }
         const k = near.sort().join() + "|" + around.sort().join();
         if (k !== lastNearKey) { lastNearKey = k; onNearRef.current?.(near, around); }
@@ -209,14 +208,14 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
       if (c && w) {
         const dpr = Math.min(3, window.devicePixelRatio || 1), cw = w.clientWidth, ch = w.clientHeight;
         if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); }
-        // the zoom: by default about 16 tiles across on a phone (36 on a wide screen); out until the whole place is in
-        // view, in to 4x. Each art pixel stays a whole number of screen pixels so it stays sharp
+        // the zoom: by default about two thirds of the room across on a phone, all of it on a wide screen; out until
+        // the whole room is in view, in to 4x
         const cover = inset?.current ?? { now: 0, mid: 0 };
         const W = map.w * T, H = map.h * T, visH = Math.max(ch * 0.35, ch - cover.mid);
         const C = cam.current;
         C.min = Math.max(1 / dpr, Math.min(cw / W, visH / H));
-        C.def = Math.max(C.min, Math.min(cw / ((cw < 600 ? 16 : 36) * T), visH / ((cw < 600 ? 12 : 22) * T), 3));
-        const zoom = Math.max(1, Math.round(Math.max(C.min, Math.min(C.max, C.zoom ?? C.def)) * dpr)) / dpr;
+        C.def = Math.max(C.min, Math.min(cw / (cw < 600 ? 230 : W), visH / (cw < 600 ? 170 : H), 3));
+        const zoom = Math.max(C.min, Math.min(C.max, C.zoom ?? C.def));
         if (C.follow) { const f = Math.min(1, dt * 10); C.x += (b.x - C.x) * f; C.y += (b.y - C.y) * f; }
         // the joystick and zoom buttons sit just above the panel, and hide when it covers most of the room
         const lift = Math.min(ch * 0.85, cover.now), hide = ch - lift < 190;
@@ -290,18 +289,17 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
     const wx = (e.clientX - r.left) / v.zoom + v.cx, wy = (e.clientY - r.top) / v.zoom + v.cy;
     const tx = Math.floor(wx / T), ty = Math.floor(wy / T), b = me.current;
     const from: [number, number] = [Math.floor(b.x / T), Math.floor(b.y / T)];
-    const s = map.spots.find((p) => tx >= p.tx && tx < p.tx + p.w && ty >= p.ty && ty < p.ty + p.h);
+    const { seat, step } = tapped(map, wx, wy);
+    const s = seat ? null : map.spots.find((p) => tx >= p.tx && tx < p.tx + p.w && ty >= p.ty && ty < p.ty + p.h);
     if (s) {
-      const near = nearSpot(map, b.x, b.y);
-      if (near && near.kind === s.kind) { onSpot(s.kind); return; }
-      const ends: [number, number][] = [];
-      for (let i = s.tx - 1; i <= s.tx + s.w; i++) for (const j of [s.ty - 1, s.ty + s.h]) ends.push([i, j]);
-      for (let j = s.ty; j < s.ty + s.h; j++) { ends.push([s.tx - 1, j]); ends.push([s.tx + s.w, j]); }
-      const best = ends.map((t) => path(map, from, t)).filter((p) => p.length).sort((a, b2) => a.length - b2.length)[0];
+      if (nearSpot(map, b.x, b.y)?.kind === s.kind) { onSpot(s.kind); return; }
+      const long = (p: [number, number][]) => p.reduce((n, q, i) => { const o = i ? p[i - 1] : from; return n + Math.hypot(q[0] - o[0], q[1] - o[1]); }, 0);
+      const best = besideSpot(map, s).filter((t) => !map.seats[`${t[0]},${t[1]}`]).map((t) => path(map, from, t)).filter((p) => p.length).sort((p, q) => long(p) - long(q))[0];
       if (best) { b.route = best; b.goal = s.kind; }
       return;
     }
-    const route = path(map, from, [tx, ty]);
+    const to = seat ? [seat.tx, seat.ty] as [number, number] : step;
+    const route = to ? path(map, from, to) : [];
     if (route.length) { b.route = route; b.goal = null; }
   };
 

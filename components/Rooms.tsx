@@ -293,18 +293,11 @@ function CreateSheet({ onClose, onMade }: { onClose: () => void; onMade: (r: Roo
 }
 
 function StylePicker({ value, onPick }: { value: Style; onPick: (s: Style) => void }) {
-  const [pics, setPics] = useState<Partial<Record<Style, string>>>({});
-  useEffect(() => { // one room at a time, so the picker stays responsive while each is painted
-    let off = false; const order: Style[] = [value, ...(["garden", "chapel", "house"] as Style[]).filter((s) => s !== value)];
-    const next = (i: number) => { if (off || i >= order.length) return; const s = order[i]; setPics((p) => ({ ...p, [s]: preview(s) })); setTimeout(() => next(i + 1), 30); };
-    const id = setTimeout(() => next(0), 0);
-    return () => { off = true; clearTimeout(id); };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="rm-styles" role="radiogroup" aria-label="Room style">
       {(Object.keys(STYLES) as Style[]).map((k) => (
         <button key={k} role="radio" aria-checked={value === k} className={value === k ? "on" : ""} onClick={() => onPick(k)}>
-          <span className="rm-style-pic">{pics[k] && <img src={pics[k]} alt="" />}</span>
+          <span className="rm-style-pic"><img src={preview(k)} alt="" /></span>
           <strong>{STYLES[k].label}</strong><small>{STYLES[k].sub}</small>
         </button>
       ))}
