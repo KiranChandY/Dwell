@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "./supabase";
+import { supabase, linkResult } from "./supabase";
 
 export type Account = { ready: boolean; session: Session | null; email: string | null };
 
@@ -16,6 +16,9 @@ function set(a: Account) { current = a; subs.forEach((f) => f(a)); }
 function load(session: Session | null) {
   set(session ? { ready: true, session, email: session.user.email || null } : { ...OUT, ready: true });
 }
+
+// said a moment later, once the sign-in form is showing
+const linkFailed = () => window.setTimeout(() => window.dispatchEvent(new CustomEvent("dw-signin-error", { detail: "That sign-in link has expired or was already used. Ask for a new email." })), 800);
 
 let started = false;
 function start() {
@@ -29,8 +32,15 @@ function start() {
     history.replaceState(null, "", location.pathname + location.hash);
     supabase.auth.verifyOtp({ token_hash: th, type: (ty === "signup" || ty === "magiclink" ? ty : "email") as "email" })
       .then(({ error }) => {
-        if (error) window.dispatchEvent(new CustomEvent("dw-signin-error", { detail: "That sign-in link has expired or was already used. Ask for a new code." }));
+        if (error) linkFailed();
       });
+  }
+  // the link in Supabase's own email comes back with the session itself (see supabase.ts)
+  else if (linkResult) {
+    // the router puts the address it started with back, so clear the session from it again
+    window.setTimeout(() => { if (/access_token=|error_description=/.test(location.hash)) history.replaceState(null, "", location.pathname + location.search); }, 0);
+    if ("error" in linkResult) linkFailed();
+    else supabase.auth.setSession(linkResult).then(({ error }) => { if (error) linkFailed(); });
   }
   supabase.auth.getSession().then(({ data }) => load(data.session));
   supabase.auth.onAuthStateChange((event, session) => {

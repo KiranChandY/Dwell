@@ -39,7 +39,7 @@ export function SignIn() {
         </form>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); verify(); }}>
-          <p className="pf-empty">We sent a 6-digit code to <b>{email.trim()}</b>. Enter it here, or tap the button in the email.</p>
+          <p className="pf-empty">We sent an email to <b>{email.trim()}</b>. Tap the link in it to sign in, or enter the 6-digit code here if it has one.</p>
           <label className="pf-field"><span>Code</span>
             <input className="pf-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456" autoFocus /></label>
