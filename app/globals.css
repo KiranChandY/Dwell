@@ -284,7 +284,7 @@ button.pf-plan:not(:disabled):hover strong { color: var(--accent); }
 .rw-prompt { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 8px; border-radius: 9999px; background: rgba(24,20,22,.86); color: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; animation: fadeIn .25s var(--ease); }
 .rw-prompt kbd { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: #fff; color: #151515; font: 700 12px var(--font); }
 .rm-av.face { overflow: hidden; background: var(--surface-3); border-color: var(--line); }
-.rm-av.face img { width: 100%; height: 100%; image-rendering: pixelated; }
+.rm-av.face img { width: 100%; height: 100%; object-fit: cover; }
 .rm-styles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .rm-styles button { display: grid; gap: 2px; align-content: start; padding: 6px 6px 10px; border-radius: var(--r-lg); background: var(--surface-2); border: 1.5px solid transparent; text-align: left; color: var(--text); transition: border-color .3s var(--ease); }
 .rm-styles button.on { border-color: var(--accent); }
@@ -403,7 +403,7 @@ button.pf-plan:not(:disabled):hover strong { color: var(--accent); }
 .vc-link { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .am-stage { position: relative; display: grid; place-items: end center; padding-bottom: 6px; height: 256px; border-radius: var(--r-xl); background: #e6b37a; overflow: hidden; }
 .pf-page .am-stage { height: 256px; }
-.am-canvas { display: block; image-rendering: pixelated; }
+.am-canvas { display: block; }
 .am-turn { position: absolute; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: rgba(40,22,10,.16); color: #3a2414; transition: transform .2s var(--ease), background .2s var(--ease); }
 .am-turn:active { transform: translateY(-50%) scale(.92); }
 .am-turn.l { left: 10px; }
@@ -417,11 +417,11 @@ button.pf-plan:not(:disabled):hover strong { color: var(--accent); }
 .am-anims::-webkit-scrollbar { display: none; }
 .am-anims button { flex: none; height: 30px; padding: 0 12px; border-radius: 9999px; background: var(--surface-2); color: var(--text-2); font-size: 12.5px; font-weight: 600; border: 1.5px solid transparent; transition: border-color .25s var(--ease); }
 .am-anims button.on { border-color: var(--accent); color: var(--text); }
-.am-pick { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.am-pick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .am-pick button { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--r); background: var(--surface-2); border: 1.5px solid transparent; transition: border-color .25s var(--ease), transform .2s var(--ease); }
 .am-pick button:active { transform: scale(.95); }
 .am-pick button.on { border-color: var(--accent); }
-.am-pick img { width: 78%; height: 78%; image-rendering: pixelated; }
+.am-pick img { width: 88%; height: 88%; object-fit: contain; }
 @media (min-width: 720px) {
   .am-stage, .pf-page .am-stage { height: 304px; }
 }

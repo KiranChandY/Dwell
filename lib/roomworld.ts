@@ -8,7 +8,7 @@ import { mk } from "./pixel";
 import { Plan, type Thing, type Spot } from "./roomplan";
 import { garden } from "./rooms/garden";
 import { churchyard, seaside } from "./rooms/grounds";
-import { frame, TIMING, FW, FH, FOOT, type Look, type Dir, type Act } from "./avatar";
+import { drawPerson, facing, FOOT, type Look, type Dir, type Act } from "./avatar";
 
 export type Style = "chapel" | "garden" | "house";
 export const STYLES: Record<Style, { label: string; sub: string }> = {
@@ -116,12 +116,10 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
     const sitDir = !b.moving ? seatAt(m, b.x, b.y) : null;
     // walking, an emote, talking in voice, or standing (or sitting) still
     const act: Act = b.moving ? "walk" : b.act ? b.act : b.voice?.talking ? "talk" : "idle";
-    const f = Math.floor((t - (b.act ? b.actAt ?? 0 : 0)) / TIMING[act][1]);
-    const img = frame(b.look, sitDir ?? b.dir, act, f, sitDir !== null);
-    const ox = Math.round(b.x - FW / 2), oy = Math.round(b.y - FOOT + 1 + (sitDir !== null ? 2 : 0));
+    const face = facing(b.id, sitDir ?? b.dir), fy = b.y + 1 + (sitDir !== null ? 2 : 0);
     list.push({ y: b.y, f: () => {
-      ctx.fillStyle = "rgba(20,12,10,.22)"; ctx.fillRect(ox + 9, oy + FOOT, FW - 18, 2); ctx.fillRect(ox + 8, oy + FOOT + 1, FW - 16, 1);
-      ctx.drawImage(img, ox, oy, FW, FH);
+      ctx.fillStyle = "rgba(20,12,10,.22)"; ctx.beginPath(); ctx.ellipse(b.x, fy, 11, 2, 0, 0, Math.PI * 2); ctx.fill();
+      drawPerson(ctx, b.look, b.x, fy, { face, act, t, sit: sitDir !== null });
     } });
   }
   list.sort((a, b) => a.y - b.y).forEach((d) => d.f());

@@ -19,9 +19,7 @@ import RoomWorld, { type Bus } from "./RoomWorld";
 import VoiceBar from "./VoiceBar";
 import RoomSheet, { useNarrow, type Snap } from "./RoomSheet";
 import { useVoice } from "@/lib/voice";
-import { cleanLook, type Look } from "@/lib/avatar";
-import { PRESETS, asPreset } from "@/lib/avatarPresets";
-import { faceURL } from "@/lib/portrait";
+import { cleanLook, faceSrc, lookOf, PEOPLE, type Look } from "@/lib/avatar";
 import { STYLES, preview, type Style, type SpotKind } from "@/lib/roomworld";
 import { BOOKS } from "@/lib/books.mjs";
 import { refLabel } from "@/lib/refs.mjs";
@@ -49,9 +47,7 @@ const REASONS: [string, string][] = [
 
 export function Avatar({ p, size = 36 }: { p?: (Pick<Person, "avatar"> & { look?: unknown }) | null; size?: number }) {
   const look = cleanLook(p?.look);
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => { setSrc(look ? faceURL(look, 96) : null); }, [JSON.stringify(look)]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (look && src) return <span className="rm-av face" style={{ width: size, height: size }}><img src={src} alt="" /></span>;
+  if (look) return <span className="rm-av face" style={{ width: size, height: size }}><img src={faceSrc(look)} alt="" /></span>;
   const k = (p?.avatar ?? "dove") as AvatarKey;
   const I = AV[k] ?? AvDove;
   return <span className="rm-av" style={{ width: size, height: size, ["--h" as string]: AV_HUE[k] }}><I size={Math.round(size * 0.5)} /></span>;
@@ -96,7 +92,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 export function ProfileForm({ me, done, cancel }: { me: Person | null; done: () => void; cancel?: () => void }) {
   const [name, setName] = useState(me?.name ?? "");
   const avatar: AvatarKey = me?.avatar ?? "dove";
-  const [look, setLook] = useState<Look>(() => asPreset(cleanLook(me?.look)) ?? PRESETS[Math.floor(Math.random() * PRESETS.length)].look);
+  const [look, setLook] = useState<Look>(() => cleanLook(me?.look) ?? lookOf(Math.floor(Math.random() * PEOPLE.length)));
   const [bio, setBio] = useState(me?.bio ?? "");
   const [age, setAge] = useState(!!me);
   const [busy, setBusy] = useState(false);

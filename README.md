@@ -17,7 +17,7 @@ site, database and accounts.
 ## Built with
 
 Next.js 15, React 19, Supabase (Postgres with row-level security, Realtime, Vault, pg_cron), WebRTC, web push.
-The rooms and characters are pixel art drawn in code on a canvas (`lib/rooms`, `lib/avatar*`).
+The rooms are pixel art drawn in code on a canvas (`lib/rooms`). The twenty characters are pictures (`public/people`), animated by `lib/avatar.ts`.
 
 ## Set up
 

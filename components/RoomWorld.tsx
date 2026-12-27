@@ -9,8 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
 import { roomMap, drawRoom, path, free, nearSpot, seatAt, T, type Body, type Style, type SpotKind } from "@/lib/roomworld";
-import { cleanLook, EMOTES, type Dir, type Act } from "@/lib/avatar";
-import { asPreset, presetFor } from "@/lib/avatarPresets";
+import { cleanLook, lookFor, EMOTES, type Dir, type Act } from "@/lib/avatar";
 import type { Person, Message } from "@/lib/rooms";
 import { PlusIcon, Minus, HandWaving } from "./icons";
 
@@ -34,7 +33,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
   const cv = useRef<HTMLCanvasElement>(null);
   const map = roomMap(style);
   const me = useRef<Body & { route: [number, number][]; goal: SpotKind | null; actUntil?: number }>({
-    id: uid, name: "", look: presetFor(uid), x: (map.spawn[0] + 0.5) * T, y: (map.spawn[1] + 0.8) * T, dir: 1, moving: false, me: true, route: [], goal: null,
+    id: uid, name: "", look: lookFor(uid), x: (map.spawn[0] + 0.5) * T, y: (map.spawn[1] + 0.8) * T, dir: 1, moving: false, me: true, route: [], goal: null,
   });
   const others = useRef(new Map<string, Remote>());
   const keys = useRef(new Set<string>());
@@ -98,7 +97,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
         const r = others.current.get(p.u);
         const act = (typeof p.a === "number" && EMOTES[p.a - 1]?.act) || null;
         if (r) { r.gx = x; r.gy = y; r.dir = (p.d & 3) as Dir; r.moving = !!p.m; r.seen = performance.now(); if (act !== (r.act ?? null)) { r.act = act; r.actAt = performance.now(); } }
-        else others.current.set(p.u, { id: p.u, name: "", look: presetFor(p.u), x, y, gx: x, gy: y, dir: (p.d & 3) as Dir, moving: !!p.m, seen: performance.now(), act, actAt: performance.now() });
+        else others.current.set(p.u, { id: p.u, name: "", look: lookFor(p.u), x, y, gx: x, gy: y, dir: (p.d & 3) as Dir, moving: !!p.m, seen: performance.now(), act, actAt: performance.now() });
       })
         .on("presence", { event: "sync" }, () => {
           const here = new Set(Object.keys(c.presenceState()));
@@ -186,9 +185,9 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
       for (const r of others.current.values()) {
         const ex = r.gx - r.x, ey = r.gy - r.y, d = Math.hypot(ex, ey);
         if (d > 64) { r.x = r.gx; r.y = r.gy; } else if (d > 0.5) { const st = Math.min(d, 110 * dt); r.x += (ex / d) * st; r.y += (ey / d) * st; }
-        const p = peopleRef.current[r.id]; r.name = p?.name ?? "Someone"; r.look = asPreset(cleanLook(p?.look)) ?? presetFor(r.id);
+        const p = peopleRef.current[r.id]; r.name = p?.name ?? "Someone"; r.look = cleanLook(p?.look) ?? lookFor(r.id);
       }
-      const mp = peopleRef.current[uid]; b.name = mp?.name ?? "You"; b.look = asPreset(cleanLook(mp?.look)) ?? presetFor(uid);
+      const mp = peopleRef.current[uid]; b.name = mp?.name ?? "You"; b.look = cleanLook(mp?.look) ?? lookFor(uid);
 
       const s = nearSpot(map, b.x, b.y), key = s ? s.kind + s.label : "";
       if (key !== lastSpot) { lastSpot = key; setSpot(s ? { kind: s.kind, label: s.label } : null); }

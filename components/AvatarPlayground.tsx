@@ -5,8 +5,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { frame, TIMING, EMOTES, FW, FH, FOOT, type Look, type Dir, type Act } from "@/lib/avatar";
-import { PRESETS } from "@/lib/avatarPresets";
+import { drawPerson, facing, lookOf, EMOTES, FOOT, type Look, type Dir, type Act } from "@/lib/avatar";
 
 const T = 16, W = 15, H = 10;
 // the room, a character a tile: # wall, . floor, b bench (a seat facing you), t table, p plant, L lectern
@@ -25,7 +24,7 @@ const MAP = [
 const solid = (tx: number, ty: number) => { const r = MAP[ty]; if (!r) return true; const c = r[tx]; return c === undefined || c === "#" || c === "t" || c === "p" || c === "L"; };
 const seat = (tx: number, ty: number) => MAP[ty]?.[tx] === "b";
 const LECTERN = { x: 6.5 * T, y: 6.5 * T };
-const JOE = { x: 11.5 * T, y: 1.9 * T, look: PRESETS[9].look, name: "Joe" };
+const JOE = { x: 11.5 * T, y: 1.9 * T, look: lookOf(5), name: "Joe" };
 
 function drawRoom(x: CanvasRenderingContext2D) {
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
@@ -87,6 +86,7 @@ export default function AvatarPlayground({ look, name = "You", onClose }: { look
 
   useEffect(() => {
     const c = cv.current!; const x = c.getContext("2d")!;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     let raf = 0, last = performance.now(), lastHint = "";
     // big enough to read on a phone: at least 3 screen pixels an art pixel, following you when the room is wider
     const fit = () => {
@@ -131,13 +131,13 @@ export default function AvatarPlayground({ look, name = "You", onClose }: { look
       drawRoom(x);
       const list: { y: number; f: () => void }[] = [];
       drawProps(x, (y, f) => list.push({ y, f }));
-      const person = (px: number, py: number, img: HTMLCanvasElement, label: string, ring: boolean, mine: boolean) => {
+      const person = (px: number, py: number, draw: () => void, label: string, ring: boolean, mine: boolean) => {
         list.push({ y: py, f: () => {
           x.fillStyle = "rgba(20,12,10,.25)"; x.beginPath(); x.ellipse(px, py + 1, 7, 2, 0, 0, Math.PI * 2); x.fill();
-          x.drawImage(img, Math.round(px - FW / 2), Math.round(py - FOOT), FW, FH);
+          draw();
           // the name, with a dot that rings while talking
           x.font = "600 6px Geist Variable, system-ui, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle";
-          const tw = x.measureText(label).width + 12, ny = py - FOOT + 2;
+          const tw = x.measureText(label).width + 12, ny = py - FOOT - 5;
           x.fillStyle = "rgba(24,20,22,.8)"; x.beginPath(); x.roundRect(px - tw / 2, ny - 5, tw, 9, 4.5); x.fill();
           x.fillStyle = mine ? "#4FB8EA" : "#34d399"; x.beginPath(); x.arc(px - tw / 2 + 5, ny - 0.5, 1.6, 0, Math.PI * 2); x.fill();
           if (ring) { x.strokeStyle = "#34d399"; x.lineWidth = 0.8; x.beginPath(); x.arc(px - tw / 2 + 5, ny - 0.5, 3 + Math.sin(now / 90) * 0.5, 0, Math.PI * 2); x.stroke(); }
@@ -145,10 +145,10 @@ export default function AvatarPlayground({ look, name = "You", onClose }: { look
         } });
       };
       const act: Act = m.moving ? "walk" : m.talk && m.act === "idle" ? "talk" : m.act;
-      const fr = Math.floor((now - (m.actUntil ? m.actStart : 0)) / TIMING[act][1]);
-      person(m.x, m.y + (sitting ? 2 : 0), frame(look, sitting ? 0 : m.dir, act, fr, sitting), name, m.talk, true);
+      const t = (ms: number) => (still ? 0 : ms), my = m.y + (sitting ? 2 : 0);
+      person(m.x, my, () => drawPerson(x, look, m.x, my + 1, { face: facing("try", m.dir), act, t: t(now), sit: sitting }), name, m.talk, true);
       const j = joe.current; if (j.until && now > j.until) j.act = "idle";
-      person(JOE.x, JOE.y, frame(JOE.look, 0, j.act, Math.floor(now / TIMING[j.act][1])), JOE.name, false, false);
+      person(JOE.x, JOE.y, () => drawPerson(x, JOE.look, JOE.x, JOE.y + 1, { face: -1, act: j.act, t: t(now) }), JOE.name, false, false);
       list.sort((a, b) => a.y - b.y).forEach((d) => d.f());
       raf = requestAnimationFrame(loop);
     };
