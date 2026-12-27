@@ -126,7 +126,7 @@ export function tapped(m: Map, x: number, y: number): { seat: Seat | null; step:
 }
 
 const STRIP = 6; // how wide a strip of furniture is, in picture pixels
-const SAT = FOOT - 9; // how tall someone sitting is
+const SAT = FOOT - 3; // how tall someone sitting is
 /** draws the room and everyone in it; the camera follows `focus` */
 export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y: number } | null, t: number, cw: number, ch: number, zoom: number, dpr: number, inset = 0) {
   // the camera centres on the part of the room not covered by the panel (inset: screen pixels at the bottom)

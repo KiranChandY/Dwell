@@ -7,7 +7,7 @@ site, database and accounts.
 ## What's inside
 
 - **Rooms**: prayer, Bible study or quiet time, in a courtyard chapel, a prayer garden or a living room. Join with an 8-character code or link.
-- **Characters**: 12 people, drawn from four sides and in six poses (walk, sit, wave, pray, worship, read).
+- **Characters**: twenty people who stand, walk, sit down, and wave, pray, worship, read or clap.
 - **Prayer wall**: share a request (with or without your name) and see when someone has prayed. Requests disappear after 30 days.
 - **Read together**: the host steps through a passage (WEB or KJV) and it changes on every screen. "See it on the map" opens it in Bible Atlas.
 - **Voice**: the room's voice (up to 8 people), or walk up to someone and ask to talk nearby.
