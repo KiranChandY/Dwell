@@ -1,7 +1,7 @@
 "use client";
 /**
  * A small room to try a character in: walk with WASD or the arrow keys (or tap where to go), sit on the bench,
- * read at the lectern, and meet Joe by the window. Keys 1 to 5 wave, pray, worship, read and clap.
+ * read at the lectern, and meet Joe by the bench. Keys 1 to 5 wave, pray, worship, read and clap.
  */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -24,7 +24,7 @@ const MAP = [
 const solid = (tx: number, ty: number) => { const r = MAP[ty]; if (!r) return true; const c = r[tx]; return c === undefined || c === "#" || c === "t" || c === "p" || c === "L"; };
 const seat = (tx: number, ty: number) => MAP[ty]?.[tx] === "b";
 const LECTERN = { x: 6.5 * T, y: 6.5 * T };
-const JOE = { x: 11.5 * T, y: 1.9 * T, look: lookOf(5), name: "Joe" };
+const JOE = { x: 12.7 * T, y: 4.9 * T, look: lookOf(5), name: "Joe" };
 
 function drawRoom(x: CanvasRenderingContext2D) {
   for (let ty = 0; ty < H; ty++) for (let tx = 0; tx < W; tx++) {
