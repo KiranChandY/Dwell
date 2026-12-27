@@ -1,0 +1,193 @@
+"use client";
+/**
+ * Rooms: people meet to pray or study the Bible together: invite-only rooms with a chat, a prayer list,
+ * voice, and (for Bible study) a passage the host moves through while everyone follows.
+ * Everything is checked by the database (supabase/migrations/20261213000000_rooms.sql): who may read a room,
+ * who may change it, and the safety screen (no contact details, links or money requests).
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { RealtimeChannel } from "@supabase/supabase-js";
+import { supabase } from "./supabase";
+import { useAccount } from "./account";
+import type { Style } from "./roomworld";
+import type { Look } from "./avatar";
+
+export const AVATARS = ["dove", "olive", "lamp", "fish", "anchor", "wheat", "mountain", "star", "boat", "vine", "scroll", "sunrise"] as const;
+export type AvatarKey = (typeof AVATARS)[number];
+export type Person = { user_id: string; name: string; avatar: AvatarKey; bio: string | null; look?: unknown };
+export type RoomKind = "prayer" | "study" | "quiet";
+export type Room = { id: string; code: string; name: string; kind: RoomKind; style?: Style; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string };
+export type Member = { room_id: string; user_id: string; role: "host" | "member"; joined_at: string; muted?: boolean };
+export type Message = { id: number; room_id: string; user_id: string; body: string; removed: boolean; created_at: string };
+export type Prayer = { id: number; room_id: string; author: string | null; body: string; created_at: string };
+export type Prayed = { prayer_id: number; user_id: string; room_id: string };
+export type Preview = { id: string; name: string; kind: RoomKind; host_name: string | null; members: number; starts_at: string | null; locked: boolean; ended: boolean; joined: boolean };
+
+export const KINDS: Record<RoomKind, { label: string; sub: string }> = {
+  prayer: { label: "Prayer", sub: "Share requests and pray for each other" },
+  study: { label: "Bible study", sub: "Read a passage together, verse by verse" },
+  quiet: { label: "Quiet time", sub: "Read and reflect together, few words" },
+};
+
+const db = () => { if (!supabase) throw new Error("Rooms are not available right now."); return supabase; };
+/** the database's own message ("For everyone's safety, …") when it is one of ours; a plain one otherwise */
+export function why(e: unknown): string {
+  const m = (e as { message?: string })?.message || "";
+  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes/i.test(m) ? m : "Something went wrong. Please try again.";
+}
+const must = <T,>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
+
+/* ── my profile ── */
+let meCache: { uid: string; p: Person | null } | null = null;
+const meSubs = new Set<() => void>();
+export function useMe() {
+  const acct = useAccount();
+  const uid = acct.session?.user.id ?? null;
+  const [, force] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => { const f = () => force((n) => n + 1); meSubs.add(f); return () => { meSubs.delete(f); }; }, []);
+  useEffect(() => {
+    if (!uid || !supabase || meCache?.uid === uid) return;
+    setLoading(true);
+    supabase.from("dw_people").select("user_id,name,avatar,bio,look").eq("user_id", uid).maybeSingle()
+      .then(({ data, error }) => {
+        // a failed lookup is not cached, so the next open tries again
+        if (!error) meCache = { uid, p: (data as Person) ?? null }; else setFailed(uid);
+        meSubs.forEach((f) => f()); setLoading(false);
+      }, () => { setFailed(uid); setLoading(false); });
+  }, [uid]);
+  const me = uid && meCache?.uid === uid ? meCache.p : null;
+  return { ready: acct.ready && !loading && (!uid || meCache?.uid === uid || failed === uid), signedIn: !!uid, uid, me };
+}
+export async function saveMe(p: { name: string; avatar: AvatarKey; bio: string; look: Look }) {
+  const uid = (await db().auth.getUser()).data.user?.id;
+  if (!uid) throw new Error("Sign in first.");
+  const row = { user_id: uid, name: p.name.trim(), avatar: p.avatar, bio: p.bio.trim() || null, look: p.look, age_ok: true };
+  const data = must(await db().from("dw_people").upsert(row).select("user_id,name,avatar,bio,look").single());
+  meCache = { uid, p: data as Person }; meSubs.forEach((f) => f());
+}
+
+/* ── rooms ── */
+export async function myRooms(): Promise<Room[]> {
+  return must(await db().from("dw_rooms").select("*").order("ended").order("created_at", { ascending: false }).limit(60)) as Room[];
+}
+export async function createRoom(name: string, kind: RoomKind, starts: Date | null, style: Style): Promise<Room> {
+  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_starts: starts?.toISOString() ?? null, p_style: style })) as Room;
+}
+export async function previewRoom(code: string): Promise<Preview | null> {
+  const rows = must(await db().rpc("dw_room_preview", { p_code: code })) as Preview[];
+  return rows?.[0] ?? null;
+}
+export async function joinRoom(code: string): Promise<string> { return must(await db().rpc("dw_join_room", { p_code: code })) as string; }
+export async function leaveRoom(id: string) { must(await db().rpc("dw_leave_room", { p_room: id })); }
+export async function setRoom(id: string, v: { passage?: string; locked?: boolean; ended?: boolean; name?: string; style?: Style }) {
+  must(await db().rpc("dw_set_room", { p_room: id, p_passage: v.passage ?? null, p_locked: v.locked ?? null, p_ended: v.ended ?? null, p_name: v.name ?? null, p_style: v.style ?? null }));
+}
+export async function roomNotify(id: string) { return !!must(await db().rpc("dw_room_notify", { p_room: id })); }
+export async function setRoomNotify(id: string, on: boolean) { must(await db().rpc("dw_set_room_notify", { p_room: id, p_on: on })); }
+export async function setRoomStart(id: string, at: Date | null) { must(await db().rpc("dw_set_room_start", { p_room: id, p_starts: at?.toISOString() ?? null })); }
+export async function callRoom(id: string) { must(await db().rpc("dw_room_call", { p_room: id })); }
+export async function removeMember(room: string, user: string) { must(await db().rpc("dw_remove_member", { p_room: room, p_user: user })); }
+export async function muteMember(room: string, user: string, muted: boolean) { must(await db().rpc("dw_mute_member", { p_room: room, p_user: user, p_muted: muted })); }
+export async function sendMessage(room: string, body: string) { return must(await db().from("dw_room_messages").insert({ room_id: room, body: body.trim() }).select("*").single()) as Message; }
+export async function removeMessage(id: number) { must(await db().rpc("dw_remove_message", { p_id: id })); }
+export async function addPrayer(room: string, body: string, anon: boolean) { must(await db().rpc("dw_add_prayer", { p_room: room, p_body: body, p_anon: anon })); }
+export async function removePrayer(id: number) { must(await db().rpc("dw_remove_prayer", { p_id: id })); }
+export async function setPrayed(p: Prayer, uid: string, on: boolean) {
+  if (on) must(await db().from("dw_prayed").insert({ prayer_id: p.id, room_id: p.room_id }));
+  else must(await db().from("dw_prayed").delete().eq("prayer_id", p.id).eq("user_id", uid));
+}
+export async function report(r: { room: string; target?: string | null; message?: number; prayer?: number; reason: string; note?: string }) {
+  must(await db().from("dw_reports").insert({ room_id: r.room, target: r.target ?? null, message_id: r.message ?? null, prayer_id: r.prayer ?? null, reason: r.reason, note: r.note || null }));
+}
+
+/* ── people I have blocked: their messages and requests are hidden on this device ── */
+const BLOCK_KEY = "dw-blocked";
+export function blocked(): Set<string> { try { return new Set(JSON.parse(localStorage.getItem(BLOCK_KEY) || "[]")); } catch { return new Set(); } }
+export function block(uid: string) { const s = blocked(); s.add(uid); try { localStorage.setItem(BLOCK_KEY, JSON.stringify([...s])); } catch {} }
+
+/**
+ * One room, live: the room, its members (with their profiles), the chat, the prayer list and who prayed,
+ * and who is here right now. Updates arrive over Supabase Realtime; a missed update is caught on the next refresh.
+ */
+export function useRoom(id: string | null, uid: string | null) {
+  const [room, setRoomState] = useState<Room | null>(null);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [people, setPeople] = useState<Record<string, Person>>({});
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [prayers, setPrayers] = useState<Prayer[]>([]);
+  const [prayed, setPrayedRows] = useState<Prayed[]>([]);
+  const [mine, setMine] = useState<Set<number>>(new Set());
+  const [here, setHere] = useState<Set<string>>(new Set());
+  const [gone, setGone] = useState(false);   // removed from the room, or the room is no longer visible
+  const chan = useRef<RealtimeChannel | null>(null);
+
+  const loadPeople = useCallback(async (ids: string[]) => {
+    if (!ids.length || !supabase) return;
+    const { data } = await supabase.from("dw_people").select("user_id,name,avatar,bio,look").in("user_id", ids);
+    if (data) setPeople((p) => ({ ...p, ...Object.fromEntries((data as Person[]).map((x) => [x.user_id, x])) }));
+  }, []);
+  const refresh = useCallback(async () => {
+    if (!id || !supabase) return;
+    const s = supabase;
+    const [r, m, msg, pr, pd, my] = await Promise.all([
+      s.from("dw_rooms").select("*").eq("id", id).maybeSingle(),
+      s.from("dw_room_members").select("*").eq("room_id", id),
+      s.from("dw_room_messages").select("*").eq("room_id", id).order("id", { ascending: false }).limit(200),
+      s.from("dw_prayers").select("id,room_id,author,body,created_at").eq("room_id", id).order("id", { ascending: false }).limit(200),
+      s.from("dw_prayed").select("prayer_id,user_id,room_id").eq("room_id", id),
+      s.rpc("dw_my_prayers", { p_room: id }),
+    ]);
+    if (!r.data) { setGone(true); return; }
+    setRoomState(r.data as Room);
+    setMembers((m.data as Member[]) ?? []);
+    setMessages(((msg.data as Message[]) ?? []).reverse());
+    setPrayers((pr.data as Prayer[]) ?? []);
+    setPrayedRows((pd.data as Prayed[]) ?? []);
+    setMine(new Set(((my.data as number[]) ?? []).map(Number)));
+    loadPeople(((m.data as Member[]) ?? []).map((x) => x.user_id));
+  }, [id, loadPeople]);
+
+  useEffect(() => {
+    if (!id || !uid || !supabase) return;
+    setGone(false); setRoomState(null); setMessages([]); setPrayers([]); setMembers([]);
+    refresh();
+    const s = supabase;
+    let alive = true;
+    // table changes are filtered by the tables' own row-level security; presence carries only user ids
+    const c = s.channel(`room:${id}`, { config: { presence: { key: uid } } });
+    const f = `room_id=eq.${id}`;
+    c.on("postgres_changes", { event: "*", schema: "public", table: "dw_rooms", filter: `id=eq.${id}` }, (e) => {
+      if (e.new && (e.new as Room).id) setRoomState(e.new as Room);
+    })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "dw_room_messages", filter: f }, (e) => {
+        const m = e.new as Message;
+        setMessages((l) => (l.some((x) => x.id === m.id) ? l : [...l, m]));
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dw_room_messages", filter: f }, (e) => {
+        const m = e.new as Message; setMessages((l) => l.map((x) => (x.id === m.id ? m : x)));
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "dw_prayers", filter: f }, () => refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "dw_prayed", filter: f }, async () => {
+        const { data } = await s.from("dw_prayed").select("prayer_id,user_id,room_id").eq("room_id", id);
+        setPrayedRows((data as Prayed[]) ?? []);
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "dw_room_members", filter: f }, async () => {
+        const { data } = await s.from("dw_room_members").select("*").eq("room_id", id);
+        const list = (data as Member[]) ?? [];
+        if (!list.some((x) => x.user_id === uid)) { setGone(true); return; }
+        setMembers(list); loadPeople(list.map((x) => x.user_id));
+      })
+      .on("presence", { event: "sync" }, () => setHere(new Set(Object.keys(c.presenceState()))));
+    c.subscribe((status) => { if (alive && status === "SUBSCRIBED") c.track({ at: Date.now() }); });
+    chan.current = c;
+    // a safety net for anything missed while the phone slept
+    const t = window.setInterval(refresh, 60000);
+    const vis = () => { if (document.visibilityState === "visible") refresh(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { alive = false; window.clearInterval(t); document.removeEventListener("visibilitychange", vis); s.removeChannel(c); chan.current = null; };
+  }, [id, uid, refresh, loadPeople]);
+
+  return { room, members, people, messages, prayers, prayed, mine, here, gone, refresh, setMessages };
+}
