@@ -1,8 +1,8 @@
 "use client";
-/** Sign in with a 6-digit code sent by email (the email also has a one-tap link), or with Google. */
+/** Sign in with a 6-digit code sent by email (the email also has a one-tap link), with Google, or as a guest. */
 import { useEffect, useState } from "react";
-import { Check, EnvelopeSimple, GoogleLogo } from "./icons";
-import { sendCode, verifyCode, signInWithGoogle } from "@/lib/account";
+import { Check, EnvelopeSimple, GoogleLogo, UserCircle } from "./icons";
+import { sendCode, verifyCode, signInWithGoogle, signInAsGuest } from "@/lib/account";
 
 const GOOGLE = process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1";
 
@@ -28,6 +28,11 @@ export function SignIn() {
     try { await verifyCode(email, code); } catch (e) { setErr(e instanceof Error ? e.message : "Could not sign in."); }
     setBusy(false);
   };
+  const guest = async () => {
+    setBusy(true); setErr("");
+    try { await signInAsGuest(); } catch (e) { setErr(e instanceof Error ? e.message : "Could not continue as a guest."); }
+    setBusy(false);
+  };
   return (
     <div className="pf-signin">
       {step === "ask" ? (
@@ -51,13 +56,14 @@ export function SignIn() {
         </form>
       )}
       {err && <p className="pf-err" role="alert">{err}</p>}
-      {GOOGLE && step === "ask" && (
+      {step === "ask" && (
         <>
           <div className="pf-or"><span>or</span></div>
-          <button className="pf-google" onClick={() => signInWithGoogle().catch((e) => setErr(e.message))}><GoogleLogo size={18} /> Continue with Google</button>
+          {GOOGLE && <button className="pf-google" onClick={() => signInWithGoogle().catch((e) => setErr(e.message))}><GoogleLogo size={18} /> Continue with Google</button>}
+          <button className="pf-google" onClick={guest} disabled={busy} style={GOOGLE ? { marginTop: 8 } : undefined}><UserCircle size={18} /> Continue as guest</button>
         </>
       )}
-      <p className="pf-empty">New here? The same code creates your account. No password needed. Your email is used only to sign you in.</p>
+      <p className="pf-empty">New here? Your email creates your account, with no password, and is used only to sign you in. As a guest, you can only get back to your character and rooms on this device.</p>
     </div>
   );
 }

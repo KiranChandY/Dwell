@@ -1,20 +1,20 @@
 "use client";
 /**
- * Your account: sign in with an emailed code (or the link in the same email) or Google, and sign out.
+ * Your account: sign in with an emailed code (or the link in the same email) or Google, or as a guest, and sign out.
  * Without Supabase configured, everything reports signed out.
  */
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, linkResult } from "./supabase";
 
-export type Account = { ready: boolean; session: Session | null; email: string | null };
+export type Account = { ready: boolean; session: Session | null; email: string | null; guest: boolean };
 
-const OUT: Account = { ready: false, session: null, email: null };
+const OUT: Account = { ready: false, session: null, email: null, guest: false };
 let current: Account = OUT;
 const subs = new Set<(a: Account) => void>();
 function set(a: Account) { current = a; subs.forEach((f) => f(a)); }
 function load(session: Session | null) {
-  set(session ? { ready: true, session, email: session.user.email || null } : { ...OUT, ready: true });
+  set(session ? { ready: true, session, email: session.user.email || null, guest: !!session.user.is_anonymous } : { ...OUT, ready: true });
 }
 
 // said a moment later, once the sign-in form is showing
@@ -95,6 +95,14 @@ export async function signInWithGoogle() {
   if (!supabase) throw new Error("Sign-in is not set up yet.");
   const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: back() } });
   if (error) throw new Error(error.message);
+}
+/** A guest: a real but nameless account that lives only on this device. Signing out loses it for good. */
+export async function signInAsGuest() {
+  if (!supabase) throw new Error("Sign-in is not set up yet.");
+  const { error } = await supabase.auth.signInAnonymously();
+  if (!error) return;
+  if (error.status === 429) throw new Error("Too many guests just now. Try again in a little while.");
+  throw new Error("Guest sign-in isn’t available just now. Please try again, or use your email.");
 }
 export async function signOut() { await supabase?.auth.signOut(); }
 

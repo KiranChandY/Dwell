@@ -24,7 +24,7 @@ The rooms and characters are pixel art drawn in code on a canvas (`lib/rooms`, `
 1. **Database**: create a Supabase project and run `supabase/migrations/20261227000000_dwell.sql` (SQL editor or `supabase db push`).
 2. **Sign-in**: in Authentication, turn on Email (6-digit code). To send the code from Dwell, add a Send Email hook
    pointing to `https://<your-domain>/api/auth/email-hook` and set `SEND_EMAIL_HOOK_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM`.
-   Optional: Google sign-in (set `NEXT_PUBLIC_AUTH_GOOGLE=1`).
+   To let people in as guests, turn on "Allow anonymous sign-ins". Optional: Google sign-in (set `NEXT_PUBLIC_AUTH_GOOGLE=1`).
 3. **Site**: deploy to Vercel with these environment variables:
 
    | Name | What |

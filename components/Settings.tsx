@@ -26,6 +26,10 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
     setMsg("");
     try { const n = await sendTest(); setMsg(n ? "Sent. It should arrive in a few seconds." : "This device isn’t registered yet. Turn notifications off and on again."); } catch (e) { setMsg(whyN(e)); }
   };
+  const leave = async () => {
+    if (a.guest && !confirm("Sign out as a guest? You won’t be able to get back to this character or its rooms.")) return;
+    await signOut(); onClose();
+  };
   const remove = async () => {
     if (!confirm("Delete your Dwell account? Your character, messages and prayer requests are deleted, and rooms you host pass to someone else or end. This can’t be undone.")) return;
     setBusy(true);
@@ -67,9 +71,9 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
         )}
         {msg && <p className="ss-note" role="status">{msg}</p>}
 
-        <p className="ss-note">Signed in as {a.email}</p>
-        <button className="pf-row" onClick={async () => { await signOut(); onClose(); }}><SignOut size={18} /><span><strong>Sign out</strong></span></button>
-        <button className="pf-row danger" disabled={busy} onClick={remove}><Trash2 size={18} /><span><strong>Delete my account</strong><small>Everything you shared in rooms goes with it</small></span></button>
+        <p className="ss-note">{a.guest ? "You’re here as a guest. You can only get back to your character and rooms on this device." : `Signed in as ${a.email}`}</p>
+        <button className="pf-row" onClick={leave}><SignOut size={18} /><span><strong>Sign out</strong>{a.guest && <small>You won’t be able to get back to this character or its rooms</small>}</span></button>
+        <button className="pf-row danger" disabled={busy} onClick={remove}><Trash2 size={18} /><span><strong>{a.guest ? "Delete my guest profile" : "Delete my account"}</strong><small>Everything you shared in rooms goes with it</small></span></button>
       </div>
     </Sheet>
   );
