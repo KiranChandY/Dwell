@@ -4,9 +4,10 @@
  * the prayer list.
  *
  * Each room is a picture (public/rooms/<style>.webp) and a plan (lib/rooms/<style>.json). The plan is a grid of
- * where feet can go, the seats, the two places to use, and the furniture: thin upright strips of the picture, each
- * with the line where it touches the floor. A strip is drawn again (from <style>-front.webp, the furniture cut out)
- * over anyone standing behind that line. God is never drawn; a plain cross is the only symbol.
+ * where feet can go, the seats, the two places to use, and the furniture: each piece cut out whole, with the line
+ * where it touches the floor. A piece hides (using <style>-furniture.webp, all the cut-outs) whoever stands behind
+ * that line. People in the pews and round the near side of the table face away from you, towards
+ * the altar and the table. God is never drawn; a plain cross is the only symbol.
  */
 import chapel from "./rooms/chapel.json";
 import garden from "./rooms/garden.json";
@@ -25,13 +26,17 @@ export const T = 8;
 const PIC = 1254; // the pictures are this many pixels square
 type C2 = CanvasRenderingContext2D;
 type Pic = HTMLImageElement;
-/** the grid step you stop on, and where you then sit: x, y, the line to sort by, and the way it faces */
-type Seat = { tx: number; ty: number; x: number; y: number; z: number; dir: Dir };
+/** the grid step you stop on, and where you then sit: x, y, the line to sort by, the way it faces, whether you kneel
+ *  there, and a piece of furniture that is always in front of you (the back of your chair) */
+type Seat = { tx: number; ty: number; x: number; y: number; z: number; dir: Dir; kneel: boolean; over: number };
+/** a piece of furniture: where it is in the cut-outs, its size, where it stands in the room, and its line on the floor
+ *  as points from left to right (all in picture pixels) */
+type Thing = { u: number; v: number; w: number; h: number; x: number; y: number; line: number[] };
 type Spot = { kind: SpotKind; tx: number; ty: number; w: number; h: number; label: string };
-type Plan = { solid: string[]; seats: number[][]; spots: (string | number)[][]; spawn: number[]; outside: string; strips: number[][] };
+type Plan = { solid: string[]; seats: number[][]; spots: (string | number)[][]; spawn: number[]; outside: string; things: number[][] };
 export type Map = {
   style: Style; w: number; h: number; solid: Uint8Array; seats: Record<string, Seat>; spots: Spot[];
-  spawn: [number, number]; outside: string; strips: number[][]; px: number;
+  spawn: [number, number]; outside: string; things: Thing[]; px: number;
 };
 const PLANS: Record<Style, Plan> = { chapel, garden, house };
 const LABEL: Record<SpotKind, string> = { passage: "Read the passage", prayer: "Open the prayer wall" };
@@ -40,9 +45,9 @@ function build(style: Style): Map {
   const p = PLANS[style], h = p.solid.length, w = p.solid[0].length;
   return {
     style, w, h, solid: Uint8Array.from(p.solid.join(""), Number),
-    seats: Object.fromEntries(p.seats.map(([tx, ty, x, y, z, dir]) => [`${tx},${ty}`, { tx, ty, x, y, z, dir: dir as Dir }])),
+    seats: Object.fromEntries(p.seats.map(([tx, ty, x, y, z, dir, kneel, over]) => [`${tx},${ty}`, { tx, ty, x, y, z, dir: dir as Dir, kneel: !!kneel, over: over ?? -1 }])),
     spots: p.spots.map(([kind, tx, ty, sw, sh]) => ({ kind, tx, ty, w: sw, h: sh, label: LABEL[kind as SpotKind] }) as Spot),
-    spawn: [p.spawn[0], p.spawn[1]], outside: p.outside, strips: p.strips, px: PIC / (w * T),
+    spawn: [p.spawn[0], p.spawn[1]], outside: p.outside, things: p.things.map(([u, v, w, h, x, y, ...line]) => ({ u, v, w, h, x, y, line })), px: PIC / (w * T),
   };
 }
 const MAPS = new Map<Style, Map>();
@@ -117,16 +122,27 @@ export const seatAt = (m: Map, x: number, y: number): Seat | null => m.seats[`${
 /** what a tap on furniture means: the seat under it, or the nearest place to stand */
 export function tapped(m: Map, x: number, y: number): { seat: Seat | null; step: [number, number] | null } {
   const tx = Math.floor(x / T), ty = Math.floor(y / T);
-  if (!blocked(m, tx, ty)) return { seat: null, step: [tx, ty] };
-  let seat: Seat | null = null, best = 13;
-  for (const s of Object.values(m.seats)) { const d = Math.hypot(x - s.x, (y - (s.y - 11)) * 0.8); if (d < best) { best = d; seat = s; } }
+  const open = !blocked(m, tx, ty);
+  // on open floor only a tap right on a seat means sitting; on furniture, the nearest seat does
+  let seat: Seat | null = null, best = open ? 6 : 16;
+  // facing you, the seat is above where the feet are; facing away or kneeling, it is where you rest
+  for (const s of Object.values(m.seats)) { const d = Math.hypot(x - s.x, (y - (s.dir === 1 || s.kneel ? s.y - 2 : s.y - 11)) * 0.8); if (d < best) { best = d; seat = s; } }
+  if (open) return { seat, step: seat ? null : [tx, ty] };
   let step: [number, number] | null = null, bd = 3.7;
   for (let j = ty - 3; j <= ty + 3; j++) for (let i = tx - 3; i <= tx + 3; i++) { const d = Math.hypot(i + 0.5 - x / T, j + 0.5 - y / T); if (d < bd && !blocked(m, i, j)) { bd = d; step = [i, j]; } }
   return { seat, step };
 }
 
-const STRIP = 6; // how wide a strip of furniture is, in picture pixels
-const SAT = FOOT - 3; // how tall someone sitting is
+/** how tall someone is: standing, sitting, kneeling, or sitting facing away (from the seat up) */
+const tall = (s: Seat | null) => (!s ? FOOT : s.dir === 1 ? 39 : s.kneel ? 43 : FOOT - 3);
+/** where a piece of furniture meets the floor, straight below or above x */
+function floorLine(line: number[], x: number) {
+  if (x <= line[0]) return line[1];
+  for (let i = 2; i < line.length; i += 2) if (x <= line[i]) { const f = (x - line[i - 2]) / (line[i] - line[i - 2] || 1); return line[i - 1] + (line[i + 1] - line[i - 1]) * f; }
+  return line[line.length - 1];
+}
+/** one person at a time is drawn here first, so furniture hides only the person behind it */
+let sheet: HTMLCanvasElement | null = null;
 /** draws the room and everyone in it; the camera follows `focus` */
 export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y: number } | null, t: number, cw: number, ch: number, zoom: number, dpr: number, inset = 0) {
   // the camera centres on the part of the room not covered by the panel (inset: screen pixels at the bottom)
@@ -139,23 +155,32 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
   ctx.fillRect(0, 0, cw, ch);
   ctx.setTransform(zoom * dpr, 0, 0, zoom * dpr, -Math.round(cx * zoom) * dpr, -Math.round(cy * zoom) * dpr);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  const back = pic(m.style), front = pic(`${m.style}-front`), k = m.px;
+  const back = pic(m.style), front = pic(`${m.style}-furniture`), k = m.px;
   if (back) ctx.drawImage(back, 0, 0, W, H);
-  // people, back to front; after each one, the furniture that stands in front of them
+  // people, back to front, each without the parts that furniture in front of them hides
   const at = (b: Body) => (b.moving ? null : seatAt(m, b.x, b.y));
   const spot = bodies.map((b) => { const s = at(b); return { b, s, x: s ? s.x : b.x, y: s ? s.y : b.y, z: s ? s.z : b.y }; });
   for (const { b, s, x, y, z } of [...spot].sort((p, q) => p.z - q.z)) {
     // walking, an emote, talking in voice, or standing (or sitting) still
     const act: Act = b.moving ? "walk" : b.act ? b.act : b.voice?.talking ? "talk" : "idle";
-    if (!s) { ctx.fillStyle = "rgba(60,30,14,.24)"; ctx.beginPath(); ctx.ellipse(x, y + 0.5, 11, 2.6, 0, 0, Math.PI * 2); ctx.fill(); }
-    drawPerson(ctx, b.look, x, y + 1, { face: facing(b.id, s ? s.dir : b.dir), act, t, sit: !!s });
-    if (!front) continue;
-    const x0 = (x - 32) * k, x1 = (x + 32) * k, y0 = (y - FOOT - 14) * k, y1 = (y + 5) * k, line = z * k;
-    for (const [sx, sy, sh, foot] of m.strips) {
-      if (foot <= line || sx > x1 || sx + STRIP < x0 || sy > y1 || sy + sh < y0) continue;
-      const a = Math.max(sy, Math.floor(y0)), e = Math.min(sy + sh, Math.ceil(y1)), w = Math.min(STRIP + 1, PIC - sx); // one pixel over, so no seam shows
-      ctx.drawImage(front, sx, a, w, e - a, sx / k, a / k, w / k, (e - a) / k);
-    }
+    const figure = (c: C2) => {
+      if (!s || s.kneel) { c.fillStyle = "rgba(60,30,14,.24)"; c.beginPath(); c.ellipse(x, y + 0.5, 11, 2.6, 0, 0, Math.PI * 2); c.fill(); }
+      drawPerson(c, b.look, x, y + 1, { face: facing(b.id, s ? s.dir : b.dir), act, t, sit: !!s, pose: s?.dir === 1 ? "back" : s?.kneel ? "kneel" : undefined });
+    };
+    const x0 = Math.floor((x - 32) * k), x1 = Math.ceil((x + 32) * k), y0 = Math.floor((y - FOOT - 14) * k), y1 = Math.ceil((y + 5) * k), line = z * k;
+    const hides = m.things.filter((o, i) => (i === s?.over || floorLine(o.line, x * k) > line) && o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);
+    if (!front || !hides.length) { figure(ctx); continue; }
+    const on = ctx.getTransform(), left = Math.floor((x0 / k) * on.a + on.e), top = Math.floor((y0 / k) * on.d + on.f);
+    const w = Math.ceil(((x1 - x0) / k) * on.a) + 2, h = Math.ceil(((y1 - y0) / k) * on.d) + 2;
+    if (left > cw * dpr || top > ch * dpr || left + w < 0 || top + h < 0) continue;
+    sheet ??= document.createElement("canvas");
+    if (sheet.width < w || sheet.height < h) { sheet.width = Math.max(sheet.width, w); sheet.height = Math.max(sheet.height, h); }
+    const c = sheet.getContext("2d")!;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, sheet.width, sheet.height);
+    c.setTransform(on.a, 0, 0, on.d, on.e - left, on.f - top); figure(c);
+    c.globalCompositeOperation = "destination-out"; c.imageSmoothingEnabled = true; c.imageSmoothingQuality = "high";
+    for (const o of hides) c.drawImage(front, o.u, o.v, o.w, o.h, o.x / k, o.y / k, o.w / k, o.h / k);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sheet, 0, 0, w, h, left, top, w, h); ctx.setTransform(on);
   }
 
   // names and words, sharp, in screen space
@@ -163,7 +188,7 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
   const toScreen = (x: number, y: number) => [(x - cx) * zoom, (y - cy) * zoom];
   ctx.textBaseline = "middle"; ctx.textAlign = "center";
   for (const { b, s, x, y } of spot) {
-    const [sx, sy] = toScreen(x, y - (s ? SAT : FOOT) - 3);
+    const [sx, sy] = toScreen(x, y - tall(s) - 3);
     ctx.font = "600 11px Geist Variable, system-ui, sans-serif";
     const name = b.name.length > 16 ? b.name.slice(0, 15) + "…" : b.name;
     const tw = ctx.measureText(name).width + 22;

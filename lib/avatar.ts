@@ -2,9 +2,9 @@
  * People's characters: the twenty the app's designer drew, used as drawn (public/people/1.webp to 20.webp, with a
  * head-and-shoulders picture beside each). Standing is that picture. For sitting and walking, each has a sheet
  * (1-move.webp to 20-move.webp): the upper body as drawn, and bent legs made to match in the same colours and shoes,
- * one pair sitting and twelve steps of a walk. A second sheet (1-hold.webp to 20-hold.webp) is the upper body holding
+ * one pair sitting, one kneeling and twelve steps of a walk. A second sheet (1-hold.webp to 20-hold.webp) is the upper body holding
  * an open Bible, and with hands together in prayer, standing and sitting. Each is drawn from one angle, facing right; facing left is the same
- * picture mirrored, and there is no back view. What any other gesture means is shown by a small badge beside the head.
+ * picture mirrored. A last picture (1-back.webp to 20-back.webp) is the person from behind, for sitting facing away. What any other gesture means is shown by a small badge beside the head.
  *
  * A character is a Look, saved as JSON on the person's profile: which of the twenty it is.
  */
@@ -62,7 +62,7 @@ export const faceSrc = (l: Look) => `/people/${l.c + 1}-face.webp`;
 export const FW = 60, FH = 56, FOOT = 51;
 const K = 50 / 484; // picture pixels to art pixels: the tallest is 50 high
 /** the sheets: the size of a pair of legs, where the hips are in it, the size of an upper body, and for each person
- *  how far down the hips are when sitting and the lowest point of each pair (sitting, then the twelve steps) */
+ *  how far down the hips are when sitting and the lowest point of each pair (sitting, the twelve steps, then kneeling) */
 const { cell: [CW, CH], at: [HX, HY], body: [BW, BH], who: WHO } = moves;
 /** the holding sheets: one upper body's size, and where the gap between the legs and the line under the hands meet in it */
 const GW = 264, GH = 384, GX = 146, GY = 373;
@@ -100,17 +100,20 @@ const BADGE: Partial<Record<Act, { d: string; col: string }>> = {
   read: { col: "#2f6b3a", d: "M232,48H168a32,32,0,0,0-32,32v87.73a8.17,8.17,0,0,1-7.47,8.25,8,8,0,0,1-8.53-8V80A32,32,0,0,0,88,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,23.94,7.9,7.9,0,0,0,5.12,7.55A8,8,0,0,0,136,232a24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48ZM208,168H168.27a8.17,8.17,0,0,1-8.25-7.47,8,8,0,0,1,8-8.53h39.73a8.17,8.17,0,0,1,8.25,7.47A8,8,0,0,1,208,168Zm0-32H168.27a8.17,8.17,0,0,1-8.25-7.47,8,8,0,0,1,8-8.53h39.73a8.17,8.17,0,0,1,8.25,7.47A8,8,0,0,1,208,136Zm0-32H168.27A8.17,8.17,0,0,1,160,96.53,8,8,0,0,1,168,88h39.73A8.17,8.17,0,0,1,216,95.47,8,8,0,0,1,208,104Z" },
   clap: { col: "#b83a5b", d: "M188.87,65A18,18,0,0,0,157.62,83L133.36,41a18,18,0,0,0-31.22,18L96.4,49A18,18,0,0,0,65.18,67l3.34,5.77A26,26,0,0,0,39.74,111l3,5.2A26,26,0,0,0,23.5,155l35.27,61a80.14,80.14,0,0,0,149.52-39.57A71.92,71.92,0,0,0,210,101.58Zm1.2,127.56A64.12,64.12,0,0,1,72.65,208L37.38,147a10,10,0,0,1,17.34-10L75,172a8,8,0,0,0,13.87-8L53.62,103A10,10,0,0,1,71,93l31.81,55a8,8,0,0,0,13.87-8l-26-45a10,10,0,0,1,17.35-10l36.5,63a8,8,0,0,0,13.87-8l-12.6-21.75A10,10,0,0,1,163.44,109l20.22,35A63.52,63.52,0,0,1,190.07,192.57ZM160.22,24V8a8,8,0,0,1,16,0V24a8,8,0,0,1-16,0Zm33.22,6,8-13.1a8,8,0,0,1,13.68,8.33l-8,13.11a8,8,0,0,1-6.84,3.83A8,8,0,0,1,193.44,30Zm45,33.66-15.05,4.85a8.15,8.15,0,0,1-2.46.39,8,8,0,0,1-2.46-15.62l15.06-4.85a8,8,0,1,1,4.91,15.23Z" },
 };
+/** the pictures from behind: their size, and where the middle of the seat is in them */
+const VW = 276, VH = 424, VX = 138, VY = 416;
 /** a full stride in ms; and sitting, how far the feet come forward of the seat (down) and the hips go back */
 const STEP = 480, LOW = 16, BACK = -14;
 const PATHS = new Map<Act, Path2D>();
 
 /**
  * Draws a figure with its feet at (x, y), in art pixels. `t` is the time in ms (0 for someone who asked for less
- * motion): it drives the walk and the gestures.
+ * motion): it drives the walk and the gestures. Sitting can also be `pose`: kneeling, or facing away (then (x, y) is
+ * where they rest on the seat).
  */
-export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, sit = false }: { face?: 1 | -1; act?: Act; t?: number; sit?: boolean }) {
-  const p = PEOPLE[l.c], a = art(`${l.c + 1}`), sheet = art(`${l.c + 1}-move`);
-  const held = act === "read" || act === "pray" ? art(`${l.c + 1}-hold`) : null;
+export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, sit = false, pose }: { face?: 1 | -1; act?: Act; t?: number; sit?: boolean; pose?: "kneel" | "back" }) {
+  const p = PEOPLE[l.c], a = art(`${l.c + 1}`), sheet = art(`${l.c + 1}-move`), behind = pose === "back" ? art(`${l.c + 1}-back`) : null, kneel = pose === "kneel";
+  const held = pose !== "back" && (act === "read" || act === "pray") ? art(`${l.c + 1}-hold`) : null;
   if (!p || !a) return;
   const m = ctx.getTransform(), size = Math.hypot(m.a, m.b) * K; // screen pixels to a picture pixel
   let n = 0; while (n < a.length - 1 && size <= 1 / 2 ** (n + 1)) n++;
@@ -129,15 +132,34 @@ export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y:
   else if (act === "talk") { lean = 0.016 * s(700); grow = 1 + 0.008 * s(350); }
   else grow = 1 + 0.006 * s(2600);
   // the legs: sitting, or a step of the walk; the body rests on them, so it rises and dips as they do
-  const step = sit ? 0 : act === "walk" && t ? 1 + (Math.floor((t / STEP) * 12) % 12) : -1;
+  const step = kneel ? 13 : sit ? 0 : act === "walk" && t ? 1 + (Math.floor((t / STEP) * 12) % 12) : -1;
   const bent = step >= 0 ? sheet : null, me = WHO[l.c];
-  const hips = sit ? me[0] : p.cut - 66, drop = bent ? p.foot + (sit ? LOW : 0) - hips - me[step + 1] : 0;
+  const hips = sit ? me[0] : p.cut - 66, drop = bent ? p.foot + (kneel ? 4 : sit ? LOW : 0) - hips - me[step + 1] : 0;
 
   const holds = sit && !bent ? null : held;
+
+  const badge = () => {
+    const b = BADGE[act]; if (!b || holds) return;
+    let d = PATHS.get(act); if (!d) { d = new Path2D(b.d); PATHS.set(act, d); }
+    ctx.save();
+    ctx.translate(x + face * 18, y - (behind ? 37 : sit ? 42 : 45) + 0.6 * s(1600));
+    ctx.fillStyle = "rgba(20,12,10,.2)"; ctx.beginPath(); ctx.arc(0, 0.7, 6.4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#fffaf2"; ctx.beginPath(); ctx.arc(0, 0, 6.2, 0, Math.PI * 2); ctx.fill();
+    if (act === "wave") ctx.rotate(0.3 * s(620));
+    const z = (8.4 / 256) * (act === "clap" ? 1 + 0.1 * s(300) : 1);
+    ctx.scale(z, z); ctx.translate(-128, -128); ctx.fillStyle = b.col; ctx.fill(d);
+    ctx.restore();
+  };
 
   ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   ctx.translate(x, y); ctx.scale(K * face, K); ctx.translate(-p.ax, -p.foot);
+  if (behind) {
+    // from behind there is no lap or hands to see: the whole of them is one picture
+    ctx.translate(p.ax, p.foot - up); ctx.rotate(act === "pray" || act === "read" ? 0 : lean * 0.7); ctx.scale(1, grow);
+    part(behind, 0, 0, VW, VH, -VX, -VY);
+    ctx.restore(); badge(); return;
+  }
   if (bent) {
     ctx.translate(sit ? BACK : 0, drop);
     part(bent, (step % 4) * CW, BH + (step >> 2) * CH, CW, CH - 5, p.split - 2 - HX, hips);
@@ -148,14 +170,5 @@ export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y:
   else if (bent) part(bent, sit ? 0 : BW, 0, Math.min(p.w, BW), BH, 0, 0); else part(a, 0, 0, p.w, p.cut);
   ctx.restore();
 
-  const b = BADGE[act]; if (!b || holds) return;
-  let d = PATHS.get(act); if (!d) { d = new Path2D(b.d); PATHS.set(act, d); }
-  ctx.save();
-  ctx.translate(x + face * 18, y - (sit ? 42 : 45) + 0.6 * s(1600));
-  ctx.fillStyle = "rgba(20,12,10,.2)"; ctx.beginPath(); ctx.arc(0, 0.7, 6.4, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#fffaf2"; ctx.beginPath(); ctx.arc(0, 0, 6.2, 0, Math.PI * 2); ctx.fill();
-  if (act === "wave") ctx.rotate(0.3 * s(620));
-  const z = (8.4 / 256) * (act === "clap" ? 1 + 0.1 * s(300) : 1);
-  ctx.scale(z, z); ctx.translate(-128, -128); ctx.fillStyle = b.col; ctx.fill(d);
-  ctx.restore();
+  badge();
 }
