@@ -126,7 +126,7 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0; fl
 @media (min-width: 900px) {
   .page { width: min(1024px, 100%); padding: calc(var(--s4) + var(--top)) var(--s4) 48px; } .say { font: 500 32px/48px var(--font); max-width: 28ch; } .say.small { max-width: none; }
   .page > .ss-seg { width: 400px; } .deck:not(.one) { grid-template-columns: 1fr 1fr; align-items: start; } .deck:not(.one) > :only-child, .deck > .ask, .deck > .wide { grid-column: 1 / -1; } .deck.one { max-width: 592px; }
-  .ask { grid-template-columns: 40px 1fr auto; } .ask-do { grid-column: 3; } .now { grid-row: span 2; } .hero-room { height: 304px; }
+  .ask { grid-template-columns: 40px 1fr auto; } .ask-do { grid-column: 3; } .now { grid-row: span 3; } .deck:has(> .now) { grid-template-rows: auto auto 1fr; } .deck:has(> .ask):has(> .now) { grid-template-rows: auto auto auto 1fr; } .hero-room { height: 304px; }
 }
 
 /* ─── forms and signing in ─── */
