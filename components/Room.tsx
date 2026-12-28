@@ -12,8 +12,9 @@ import {
   HandsPraying, LockIcon, LockOpen, Prohibit, SignOut, ChatText, DoorOpen, SpeakerSlash, SpeakerHigh, CalendarBlank, MapTrifold, Send,
   Trash2, Flag, MoreHorizontal, ShareIos, Check, X, ChevronDown, ChevronLeft, ChevronRight, BookOpenText, Bell, Mic, MicOff, HandPalm, Headphones, Heart,
 } from "./icons";
-import { Avatar, Sheet, InviteBox, label, typedRef, when } from "./Rooms";
+import { Avatar, Sheet, label, typedRef, when } from "./Rooms";
 import { KIND_EM } from "./Discover";
+import { InviteBox } from "./Invite";
 import RoomSheet, { useNarrow, type Snap } from "./RoomSheet";
 import { useVoice, MAX_LIVE, REACTIONS } from "@/lib/voice";
 import { setReminders } from "@/lib/remind";
@@ -191,7 +192,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
       <header className="live-top">
         <button className="round glass" onClick={onMini} aria-label="Put the room away and stay in it"><ChevronDown size={24} /></button>
         <span />
-        <button className="round glass" onClick={() => setInvite(true)} aria-label="Invite"><ShareIos size={20} /></button>
+        <button className="round glass" onClick={() => setInvite(true)} aria-label="Share the room"><ShareIos size={20} /></button>
         <button className="live-leave glass" onClick={onLeave}><span className="em" aria-hidden>✌️</span> Leave</button>
       </header>
 
@@ -252,8 +253,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
         </RoomSheet>
       )}
 
-      {invite && <Sheet title="Invite people" onClose={() => setInvite(false)}><InviteBox code={room.code} name={room.name} pub={room.is_public} />
-        {room.locked && <p className="ss-note">The room is locked, so the code won’t work until you unlock it.</p>}</Sheet>}
+      {invite && <Sheet title="Share the room" onClose={() => setInvite(false)}><InviteBox room={room} /></Sheet>}
 
       {menu && (
         <Sheet title={room.name} onClose={() => setMenu(false)}>
@@ -274,11 +274,11 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
               <button className="pf-row" onClick={() => { setMenu(false); setTiming(true); }}>
                 <CalendarBlank size={20} /><span><strong>Start time</strong><small>{soon ? when(soon) : "Not set"}</small></span></button>
               <button className="pf-row" onClick={() => { setMenu(false); tryDo(() => setRoom(room.id, { locked: !room.locked }), room.locked ? "Room unlocked" : "Room locked: no one new can join"); }}>
-                {room.locked ? <LockOpen size={20} /> : <LockIcon size={20} />}<span><strong>{room.locked ? "Unlock the room" : "Lock the room"}</strong><small>{room.locked ? "Let people join with the code again" : "Stop anyone new from joining"}</small></span></button>
+                {room.locked ? <LockOpen size={20} /> : <LockIcon size={20} />}<span><strong>{room.locked ? "Unlock the room" : "Lock the room"}</strong><small>{room.locked ? "Let new people join again" : "Stop anyone new from joining"}</small></span></button>
               <button className="pf-row danger" onClick={() => { if (confirm("End this room for everyone? No one can speak or post after it ends.")) { setMenu(false); tryDo(() => setRoom(room.id, { ended: true }), "Room ended"); } }}>
                 <DoorOpen size={20} /><span><strong>End the room</strong><small>For everyone</small></span></button>
             </>}
-            <button className="pf-row danger" onClick={() => { if (confirm(isHost ? "Give up your place in this room? Another person will become the host, or the room ends if you are the last one." : "Give up your place in this room? You’ll need the code to come back.")) { setMenu(false); leaveRoom(room.id).then(onLeave).catch((e) => say(why(e))); } }}>
+            <button className="pf-row danger" onClick={() => { if (confirm(isHost ? "Give up your place in this room? Another person will become the host, or the room ends if you are the last one." : "Give up your place in this room? You’ll need an invite to come back.")) { setMenu(false); leaveRoom(room.id).then(onLeave).catch((e) => say(why(e))); } }}>
               <SignOut size={20} /><span><strong>Give up my place</strong><small>Takes the room off your list</small></span></button>
           </div>
         </Sheet>

@@ -6,7 +6,7 @@ site, database and accounts.
 
 ## What's inside
 
-- **Rooms**: live audio rooms for prayer, Bible study or quiet time. The host and the people the host brings up speak; everyone else listens and can ask to speak. Put a room away and keep listening while you look around the app. Join with an 8-character code or link.
+- **Rooms**: live audio rooms for prayer, Bible study or quiet time. The host and the people the host brings up speak; everyone else listens and can ask to speak. Put a room away and keep listening while you look around the app. Share a room through other apps, by copying its link, or by inviting friends already on Dwell; the link carries the key, so nobody types a code.
 - **Discover**: a host can open a new room to anyone on Dwell. People find public rooms by kind or by searching, and see who hosts, how many are there now and what it's about before joining. A room can't be switched from private to public. Locked, ended, full, long-quiet and repeatedly reported rooms are left out, and sharing only a public room doesn't let people send each other reminders.
 - **Today**: a list of rooms, each with its name and faces. Rooms with people in them come first (yours, then public ones), then those starting soon, then the rest. Only members can see who is in a room; from outside, a public room shows its host and a count. A private room keeps no history of when people were there.
 - **Reports**: the people who look after Dwell get a notification for each report and read it under You → Reports, then mark it as nothing wrong, remove what was written, remove the person from the room, end the room, or suspend the person. A report keeps its own copy of the words. To choose who can see it, add their user ID to `dw_keepers` in the database.

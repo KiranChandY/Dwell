@@ -8,13 +8,14 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   AvDove, AvOlive, AvLamp, AvFish, AvAnchor, AvWheat, AvMountain, AvStar, AvBoat, AvVine, AvScroll, AvSunrise,
-  HandsPraying, CalendarBlank, LinkIcon, Share2, Check, X, BookOpenText, Moon, SettingsIcon, type Icon,
+  HandsPraying, CalendarBlank, Check, X, BookOpenText, Moon, SettingsIcon, type Icon,
 } from "./icons";
 import { SignIn } from "./SignIn";
 import { Logo } from "./Logo";
 import Home, { Sky, type HomeTab } from "./Home";
 import AvatarMaker from "./AvatarMaker";
 import { Reports } from "./Reports";
+import { HomeScreenHint, InviteBox } from "./Invite";
 import RoomView, { ReportSheet } from "./Room";
 import { cleanLook, faceSrc, lookOf, PEOPLE, type Look } from "@/lib/avatar";
 import { BOOKS } from "@/lib/books.mjs";
@@ -60,7 +61,6 @@ export const when = (iso: string) => {
   const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   return d.toDateString() === now.toDateString() ? t : `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${t}`;
 };
-const inviteLink = (code: string) => `${location.origin}/#room/${code}`;
 
 export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
@@ -154,7 +154,8 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
       <main className="page door">
         <header className="top"><Logo />{ready && signedIn && <button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button>}</header>
         {!ready ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : !signedIn ? <>
-          <h1 className="say">Pray <span className="em" aria-hidden>🙏</span> and read the Bible <span className="em" aria-hidden>📖</span> together<span>, in small live rooms.</span></h1>
+          <h1 className="say">{joinCode ? <>You’re invited to a room <span className="em" aria-hidden>💌</span><span> Come in as a guest, or sign in, to join.</span></> : <>Pray <span className="em" aria-hidden>🙏</span> and read the Bible <span className="em" aria-hidden>📖</span> together<span>, in small live rooms.</span></>}</h1>
+          {joinCode && <HomeScreenHint code={joinCode} />}
           <div className="deck">
             <section className="card scene"><DoorPicture /><p><strong>Listen, or ask to speak</strong><small>Someone leads, others join in, and everyone follows the same verse.</small></p></section>
             <section className="card"><h2>Come in</h2><SignIn /></section>
@@ -196,7 +197,7 @@ export function CreateSheet({ open = false, onClose, onMade }: { open?: boolean;
     setBusy(true); setErr("");
     try { setMade(await createRoom(name.trim(), kind, later ? new Date(at) : null, pub, about)); } catch (e) { setErr(why(e)); } finally { setBusy(false); }
   };
-  if (made) return <Sheet title="Your room is ready" onClose={() => onMade(made)}><InviteBox code={made.code} name={made.name} pub={made.is_public} /><button className="ss-primary" onClick={() => onMade(made)}>Go to the room</button></Sheet>;
+  if (made) return <Sheet title="Your room is ready" onClose={() => onMade(made)}><InviteBox room={made} /><button className="ss-primary" onClick={() => onMade(made)}>Go to the room</button></Sheet>;
   return (
     <Sheet title="Create a room" onClose={onClose}>
       <label className="rm-field"><span>Room name</span>
@@ -227,25 +228,7 @@ export function CreateSheet({ open = false, onClose, onMade }: { open?: boolean;
 }
 
 
-export function InviteBox({ code, name, pub }: { code: string; name: string; pub?: boolean }) {
-  const [copied, setCopied] = useState(false);
-  const url = inviteLink(code);
-  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1800); } catch { /* not allowed */ } };
-  const share = async () => { try { await navigator.share({ title: name, text: `Join "${name}" on Dwell. Code: ${code}`, url }); } catch { copy(); } };
-  return (
-    <div className="rm-invite">
-      <small>Invite code</small>
-      <strong className="rm-code-big">{code.slice(0, 4)} {code.slice(4)}</strong>
-      <p className="ss-note">{pub ? "This room is public: anyone can join from Discover, or with this code or link." : "Only people with this code or link can join. Share it with people you know."}</p>
-      <div className="ss-actions">
-        <button className="ss-secondary" onClick={copy}>{copied ? <><Check size={20} /> Copied</> : <><LinkIcon size={20} /> Copy link</>}</button>
-        <button className="ss-secondary" onClick={share}><Share2 size={20} /> Share</button>
-      </div>
-    </div>
-  );
-}
-
-function JoinSheet({ code, found, onClose, onIn }: { code?: string; /** a public room, instead of a code */ found?: PublicRoom; onClose: () => void; onIn: (id: string) => void }) {
+function JoinSheet({ code, found, onClose, onIn }: { code?: string; /** a public room, instead of a link */ found?: PublicRoom; onClose: () => void; onIn: (id: string) => void }) {
   const [p, setP] = useState<Preview | null | undefined>(found ? { ...found, locked: false, ended: false } : undefined);
   const [reporting, setReporting] = useState(false);
   const [sent, setSent] = useState(false);
@@ -264,7 +247,7 @@ function JoinSheet({ code, found, onClose, onIn }: { code?: string; /** a public
   return (
     <Sheet title={found ? "Public room" : "Join a room"} onClose={onClose}>
       {p === undefined ? <div className="rm-empty"><span className="rm-dot-pulse" /></div>
-        : p === null ? <p className="rm-muted">No room has the code {code}. Check the code and try again.</p>
+        : p === null ? <p className="rm-muted">This invite link doesn’t work any more. Ask for a new one.</p>
         : (
           <>
             <div className="rm-preview">
@@ -279,6 +262,7 @@ function JoinSheet({ code, found, onClose, onIn }: { code?: string; /** a public
               : <p className="ss-note">People in the room will see your name, character and short line.{found && " It’s open to anyone, so be careful what you share. You join listening, and can ask to speak."}</p>}
             {err && <p className="rm-err" role="alert">{err}</p>}
             <button className="ss-primary" disabled={busy || p.ended || (p.locked && !p.joined)} onClick={join}>{p.joined ? "Open the room" : busy ? "Joining…" : "Join"}</button>
+            {code && !p.joined && <HomeScreenHint code={code} />}
             {found && (sent ? <p className="ss-note" role="status">Thank you. Your report was sent.</p> : <button className="link" onClick={() => setReporting(true)}>Report this room</button>)}
           </>
         )}

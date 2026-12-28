@@ -79,7 +79,7 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
             {push === "on" && <button className="rm-small-btn ghost" onClick={test}>Send me a test</button>}
           </div>
         )}
-        {uid && me && <RemindersSwitch from={uid} title="Reminders from friends" note="People you share a room with can remind you to pray or read" />}
+        {uid && me && <RemindersSwitch from={uid} title="Reminders and invites" note="People you share a room with can remind you to pray or read, and invite you to rooms" />}
         {msg && <p className="ss-note" role="status">{msg}</p>}
 
         <p className="ss-note">{a.guest ? "You’re here as a guest. You can only get back to your character and rooms on this device." : `Signed in as ${a.email}`}</p>

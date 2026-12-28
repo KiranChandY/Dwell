@@ -16,6 +16,8 @@ export function whyN(e: unknown): string {
 }
 
 const ios = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+/** on an iPhone or iPad, in the browser rather than the Home Screen app */
+export const needsHomeScreen = () => ios() && !standalone();
 const standalone = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
