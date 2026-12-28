@@ -110,7 +110,7 @@ export default function AvatarPlayground({ look, name = "You", onClose }: { look
       m.moving = !!(vx || vy);
       if (m.moving) {
         if (m.act !== "idle" && m.act !== "talk") m.act = "idle";
-        const sp = 64 * dt / (vx && vy ? Math.SQRT2 : 1);
+        const sp = 48 * dt / (vx && vy ? Math.SQRT2 : 1);
         const nx = m.x + vx * sp, ny = m.y + vy * sp;
         const ok = (px: number, py: number) => !solid(Math.floor((px - 5) / T), Math.floor(py / T)) && !solid(Math.floor((px + 5) / T), Math.floor(py / T)) && !solid(Math.floor((px - 5) / T), Math.floor((py - 4) / T)) && !solid(Math.floor((px + 5) / T), Math.floor((py - 4) / T));
         let moved = false;
@@ -146,7 +146,7 @@ export default function AvatarPlayground({ look, name = "You", onClose }: { look
       };
       const act: Act = m.moving ? "walk" : m.talk && m.act === "idle" ? "talk" : m.act;
       const t = (ms: number) => (still ? 0 : ms), my = m.y + (sitting ? 2 : 0);
-      person(m.x, my, () => drawPerson(x, look, m.x, my + 1, { face: facing("try", m.dir), act, t: t(now), sit: sitting }), name, m.talk, true);
+      person(m.x, my, () => drawPerson(x, look, m.x, my + 1, { face: facing("try", m.dir), act, t: t(now), sit: sitting, pose: m.moving && m.dir === 1 ? "back" : undefined }), name, m.talk, true);
       const j = joe.current; if (j.until && now > j.until) j.act = "idle";
       person(JOE.x, JOE.y, () => drawPerson(x, JOE.look, JOE.x, JOE.y + 1, { face: -1, act: j.act, t: t(now) }), JOE.name, false, false);
       list.sort((a, b) => a.y - b.y).forEach((d) => d.f());

@@ -12,7 +12,7 @@
 import chapel from "./rooms/chapel.json";
 import garden from "./rooms/garden.json";
 import house from "./rooms/house.json";
-import { drawPerson, facing, FOOT, type Look, type Dir, type Act } from "./avatar";
+import { drawPerson, facing, FOOT, STRIDE, SET_OFF, type Look, type Dir, type Act } from "./avatar";
 
 export type Style = "chapel" | "garden" | "house";
 export type SpotKind = "passage" | "prayer";
@@ -134,6 +134,17 @@ export function tapped(m: Map, x: number, y: number): { seat: Seat | null; step:
 }
 
 /** how tall someone is: standing, sitting, kneeling, or sitting facing away (from the seat up) */
+/** how far through a stride each person is: it goes by the ground they cover, so their feet don't slide */
+const GONE = new WeakMap<Body, { x: number; y: number; at: number }>();
+function stride(b: Body) {
+  const g = GONE.get(b), d = g ? Math.hypot(b.x - g.x, b.y - g.y) : 0, at = !b.moving || !g ? SET_OFF : g.at + (d < 20 ? d / STRIDE : 0);
+  GONE.set(b, { x: b.x, y: b.y, at }); return at;
+}
+/** which way someone turns to walk: along the way they mostly go, without flickering between two on a slant */
+export function heading(dx: number, dy: number, was: Dir): Dir {
+  const side = Math.abs(dx) * (was >= 2 ? 1.25 : 0.8) > Math.abs(dy);
+  return side ? (dx > 0 ? 3 : 2) : dy > 0 ? 0 : 1;
+}
 const tall = (s: Seat | null) => (!s ? FOOT : s.dir === 1 ? 39 : s.kneel ? 43 : FOOT - 3);
 /** where a piece of furniture meets the floor, straight below or above x */
 function floorLine(line: number[], x: number) {
@@ -163,9 +174,10 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
   for (const { b, s, x, y, z } of [...spot].sort((p, q) => p.z - q.z)) {
     // walking, an emote, talking in voice, or standing (or sitting) still
     const act: Act = b.moving ? "walk" : b.act ? b.act : b.voice?.talking ? "talk" : "idle";
+    const step = stride(b), away = s ? s.dir === 1 : b.moving && b.dir === 1;
     const figure = (c: C2) => {
       if (!s || s.kneel) { c.fillStyle = "rgba(60,30,14,.24)"; c.beginPath(); c.ellipse(x, y + 0.5, 11, 2.6, 0, 0, Math.PI * 2); c.fill(); }
-      drawPerson(c, b.look, x, y + 1, { face: facing(b.id, s ? s.dir : b.dir), act, t, sit: !!s, pose: s?.dir === 1 ? "back" : s?.kneel ? "kneel" : undefined });
+      drawPerson(c, b.look, x, y + 1, { face: facing(b.id, s ? s.dir : b.dir), act, t, stride: step, sit: !!s, pose: away ? "back" : s?.kneel ? "kneel" : undefined });
     };
     const x0 = Math.floor((x - 32) * k), x1 = Math.ceil((x + 32) * k), y0 = Math.floor((y - FOOT - 14) * k), y1 = Math.ceil((y + 5) * k), line = z * k;
     const hides = m.things.filter((o, i) => (i === s?.over || floorLine(o.line, x * k) > line) && o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);

@@ -8,12 +8,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { roomMap, drawRoom, path, free, nearSpot, besideSpot, seatAt, tapped, T, type Body, type Style, type SpotKind } from "@/lib/roomworld";
+import { roomMap, drawRoom, path, free, nearSpot, besideSpot, seatAt, tapped, heading, T, type Body, type Style, type SpotKind } from "@/lib/roomworld";
 import { cleanLook, lookFor, EMOTES, type Dir, type Act } from "@/lib/avatar";
 import type { Person, Message } from "@/lib/rooms";
 import { PlusIcon, Minus, HandWaving } from "./icons";
 
-type Remote = Body & { gx: number; gy: number; seen: number };
+type Remote = Body & { gx: number; gy: number; seen: number; /** still walking, as they last said */ on: boolean };
+/** how fast people walk, in room units a second: a little over two strides */
+const PACE = 50;
 
 /** messages between people in the room that aren't positions: asking someone nearby to talk, and the answer */
 export type Bus = { send: ((event: string, payload: Record<string, unknown>) => void) | null };
@@ -96,8 +98,8 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
         const x = Math.max(0, Math.min(map.w * T, p.x)), y = Math.max(0, Math.min(map.h * T, p.y));
         const r = others.current.get(p.u);
         const act = (typeof p.a === "number" && EMOTES[p.a - 1]?.act) || null;
-        if (r) { r.gx = x; r.gy = y; r.dir = (p.d & 3) as Dir; r.moving = !!p.m; r.seen = performance.now(); if (act !== (r.act ?? null)) { r.act = act; r.actAt = performance.now(); } }
-        else others.current.set(p.u, { id: p.u, name: "", look: lookFor(p.u), x, y, gx: x, gy: y, dir: (p.d & 3) as Dir, moving: !!p.m, seen: performance.now(), act, actAt: performance.now() });
+        if (r) { r.gx = x; r.gy = y; r.dir = (p.d & 3) as Dir; r.on = !!p.m; r.seen = performance.now(); if (act !== (r.act ?? null)) { r.act = act; r.actAt = performance.now(); } }
+        else others.current.set(p.u, { id: p.u, name: "", look: lookFor(p.u), x, y, gx: x, gy: y, dir: (p.d & 3) as Dir, moving: !!p.m, on: !!p.m, seen: performance.now(), act, actAt: performance.now() });
       })
         .on("presence", { event: "sync" }, () => {
           const here = new Set(Object.keys(c.presenceState()));
@@ -153,7 +155,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     const frame = (now: number) => {
       const dt = Math.min(0.05, (now - prev) / 1000); prev = now;
-      const b = me.current, sp = 72 * dt;
+      const b = me.current, sp = PACE * dt;
       const k = keys.current;
       let dx = (k.has("r") ? 1 : 0) - (k.has("l") ? 1 : 0), dy = (k.has("d") ? 1 : 0) - (k.has("u") ? 1 : 0);
       const st = stick.current, sm = Math.hypot(st.x, st.y);
@@ -165,13 +167,13 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
         else { dx = ex / d; dy = ey / d; }
         if (d > sp) { b.x += dx * sp; b.y += dy * sp; }
         b.moving = b.route.length > 0;
-        if (Math.abs(ex) > Math.abs(ey)) b.dir = ex > 0 ? 3 : 2; else if (d > 0.5) b.dir = ey > 0 ? 0 : 1;
+        if (d > 0.5) b.dir = heading(ex, ey, b.dir);
       } else if (dx || dy) {
         const n = Math.hypot(dx, dy), pace = sm > 0.2 && !k.size ? Math.min(1, sm) : 1; dx = (dx / n) * pace; dy = (dy / n) * pace;
         const nx = b.x + dx * sp, ny = b.y + dy * sp, fw = 2.5;
         if (free(map, nx + Math.sign(dx) * fw, b.y) && free(map, nx + Math.sign(dx) * fw, b.y - 3)) b.x = nx;
         if (free(map, b.x - fw, ny + (dy > 0 ? 1 : -3)) && free(map, b.x + fw, ny + (dy > 0 ? 1 : -3))) b.y = ny;
-        b.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 3 : 2) : (dy > 0 ? 0 : 1);
+        b.dir = heading(dx, dy, b.dir);
         b.moving = true;
       } else {
         b.moving = false;
@@ -183,7 +185,8 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
       if (b.moving && b.act) { b.act = null; b.actUntil = 0; }
       for (const r of others.current.values()) {
         const ex = r.gx - r.x, ey = r.gy - r.y, d = Math.hypot(ex, ey);
-        if (d > 64) { r.x = r.gx; r.y = r.gy; } else if (d > 0.5) { const st = Math.min(d, 110 * dt); r.x += (ex / d) * st; r.y += (ey / d) * st; }
+        if (d > 64) { r.x = r.gx; r.y = r.gy; } else if (d > 0.5) { const st = Math.min(d, Math.max(PACE, d * 6) * dt); r.x += (ex / d) * st; r.y += (ey / d) * st; }
+        r.moving = r.on || (d > 1.5 && d <= 64);
         const p = peopleRef.current[r.id]; r.name = p?.name ?? "Someone"; r.look = cleanLook(p?.look) ?? lookFor(r.id);
       }
       const mp = peopleRef.current[uid]; b.name = mp?.name ?? "You"; b.look = cleanLook(mp?.look) ?? lookFor(uid);

@@ -1,10 +1,12 @@
 /**
  * People's characters: the twenty the app's designer drew, used as drawn (public/people/1.webp to 20.webp, with a
- * head-and-shoulders picture beside each). Standing is that picture. For sitting and walking, each has a sheet
- * (1-move.webp to 20-move.webp): the upper body as drawn, and bent legs made to match in the same colours and shoes,
- * one pair sitting, one kneeling and twelve steps of a walk. A second sheet (1-hold.webp to 20-hold.webp) is the upper body holding
- * an open Bible, and with hands together in prayer, standing and sitting. Each is drawn from one angle, facing right; facing left is the same
- * picture mirrored. A last picture (1-back.webp to 20-back.webp) is the person from behind, for sitting facing away. What any other gesture means is shown by a small badge beside the head.
+ * head-and-shoulders picture beside each). Standing is that picture. Walking (1-walk.webp to 20-walk.webp) is the same
+ * drawing with its own arms and legs bent at the joints: sixteen pictures of a whole stride seen from the side, and
+ * sixteen from behind for walking away. For sitting, each has a sheet (1-move.webp to 20-move.webp): the upper body as
+ * drawn, and bent legs in the same colours and shoes, one pair sitting and one kneeling. Another (1-hold.webp to
+ * 20-hold.webp) is the upper body holding an open Bible, and with hands together in prayer, standing and sitting. A last
+ * picture (1-back.webp to 20-back.webp) is the person from behind, for sitting facing away. All face right; facing left
+ * is the same picture mirrored. What any other gesture means is shown by a small badge beside the head.
  *
  * A character is a Look, saved as JSON on the person's profile: which of the twenty it is.
  */
@@ -61,9 +63,9 @@ export const faceSrc = (l: Look) => `/people/${l.c + 1}-face.webp`;
 /** how tall and wide a figure is in a room, in art pixels, with space for the badge */
 export const FW = 60, FH = 56, FOOT = 51;
 const K = 50 / 484; // picture pixels to art pixels: the tallest is 50 high
-/** the sheets: the size of a pair of legs, where the hips are in it, the size of an upper body, and for each person
- *  how far down the hips are when sitting and the lowest point of each pair (sitting, the twelve steps, then kneeling) */
-const { cell: [CW, CH], at: [HX, HY], body: [BW, BH], who: WHO } = moves;
+/** the sitting sheets: the size of a pair of legs, where the hips are in it, the size of an upper body, and for each person
+ *  how far down the hips are when sitting and the lowest point of each pair (sitting, then kneeling) */
+const { cell: [CW, CH], at: [HX, HY], body: [BW, BH], who: WHO, walk: W } = moves;
 /** the holding sheets: one upper body's size, and where the gap between the legs and the line under the hands meet in it */
 const GW = 264, GH = 384, GX = 146, GY = 373;
 /** each picture at full, half, quarter and eighth size, so a small figure stays smooth */
@@ -102,37 +104,49 @@ const BADGE: Partial<Record<Act, { d: string; col: string }>> = {
 };
 /** the pictures from behind: their size, and where the middle of the seat is in them */
 const VW = 276, VH = 424, VX = 138, VY = 416;
-/** a full stride in ms; and sitting, how far the feet come forward of the seat (down) and the hips go back */
-const STEP = 480, LOW = 16, BACK = -14;
+/** sitting, how far the feet come forward of the seat (down) and the hips go back */
+const LOW = 16, BACK = -14;
+/** how far a whole stride (two steps) carries someone, in art pixels: at this rate a planted foot stays where it is */
+export const STRIDE = W.stride * K;
+/** where in a stride someone sets off: on one leg, the closest to standing */
+export const SET_OFF = 0.2;
 const PATHS = new Map<Act, Path2D>();
 
 /**
  * Draws a figure with its feet at (x, y), in art pixels. `t` is the time in ms (0 for someone who asked for less
- * motion): it drives the walk and the gestures. Sitting can also be `pose`: kneeling, or facing away (then (x, y) is
+ * motion): it drives the gestures. `stride` is how far through a stride the walk is, in whole strides. Sitting can also be `pose`: kneeling, or facing away (then (x, y) is
  * where they rest on the seat).
  */
-export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, sit = false, pose }: { face?: 1 | -1; act?: Act; t?: number; sit?: boolean; pose?: "kneel" | "back" }) {
-  const p = PEOPLE[l.c], a = art(`${l.c + 1}`), sheet = art(`${l.c + 1}-move`), behind = pose === "back" ? art(`${l.c + 1}-back`) : null, kneel = pose === "kneel";
+export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, stride = t / 460, sit = false, pose }: { face?: 1 | -1; act?: Act; t?: number; stride?: number; sit?: boolean; pose?: "kneel" | "back" }) {
+  if (sit && act === "walk") act = "idle";
+  const p = PEOPLE[l.c], a = art(`${l.c + 1}`), sheet = art(`${l.c + 1}-move`), behind = pose === "back" && act !== "walk" ? art(`${l.c + 1}-back`) : null, kneel = pose === "kneel";
   const held = pose !== "back" && (act === "read" || act === "pray") ? art(`${l.c + 1}-hold`) : null;
   if (!p || !a) return;
   const m = ctx.getTransform(), size = Math.hypot(m.a, m.b) * K; // screen pixels to a picture pixel
   let n = 0; while (n < a.length - 1 && size <= 1 / 2 ** (n + 1)) n++;
   const q = 1 / 2 ** n;
   const part = (src: CanvasImageSource[], sx: number, sy: number, w: number, h: number, dx = sx, dy = sy) => ctx.drawImage(src[n], sx * q, sy * q, w * q, h * q, dx, dy, w, h);
-  if (sit && act === "walk") act = "idle";
   const s = (ms: number) => (t ? Math.sin((t / ms) * Math.PI * 2) : 0);
+  const walk = act === "walk" && t ? art(`${l.c + 1}-walk`) : null;
+  if (walk) {
+    // a whole picture for each moment of the stride
+    const i = ((Math.floor(stride * W.n) % W.n) + W.n) % W.n, [w, h] = W.cell;
+    ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.translate(x, y); ctx.scale(K * (pose === "back" ? 1 : face), K);
+    ctx.drawImage(walk[Math.min(n, walk.length - 1)], (i % 8) * w * q, ((i >> 3) + (pose === "back" ? 2 : 0)) * h * q, w * q, h * q, -W.at - (pose === "back" ? 0 : p.ax - p.split), -W.floor[l.c][pose === "back" ? 1 : 0], w / W.scale, h / W.scale);
+    ctx.restore(); return;
+  }
   // how the upper body leans, lifts and breathes
   let lean = 0, up = 0, grow = 1;
-  if (act === "walk") lean = t ? 0.03 : 0;
-  else if (act === "wave") lean = 0.045 * s(620);
+  if (act === "wave") lean = 0.045 * s(620);
   else if (act === "worship") { lean = 0.045 * s(2400); up = 3 + 3 * s(1200); }
   else if (act === "pray") lean = 0.05 + 0.008 * s(2800);
   else if (act === "read") lean = 0.03 + 0.008 * s(3200);
   else if (act === "clap") { up = 3 + 3 * s(300); }
   else if (act === "talk") { lean = 0.016 * s(700); grow = 1 + 0.008 * s(350); }
   else grow = 1 + 0.006 * s(2600);
-  // the legs: sitting, or a step of the walk; the body rests on them, so it rises and dips as they do
-  const step = kneel ? 13 : sit ? 0 : act === "walk" && t ? 1 + (Math.floor((t / STEP) * 12) % 12) : -1;
+  // the legs, when they are not as drawn: kneeling or sitting, with the body resting on them
+  const step = kneel ? 1 : sit ? 0 : -1;
   const bent = step >= 0 ? sheet : null, me = WHO[l.c];
   const hips = sit ? me[0] : p.cut - 66, drop = bent ? p.foot + (kneel ? 4 : sit ? LOW : 0) - hips - me[step + 1] : 0;
 
@@ -162,12 +176,12 @@ export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y:
   }
   if (bent) {
     ctx.translate(sit ? BACK : 0, drop);
-    part(bent, (step % 4) * CW, BH + (step >> 2) * CH, CW, CH - 5, p.split - 2 - HX, hips);
+    part(bent, step * CW, BH, CW, CH - 5, p.split - 2 - HX, hips);
   } else { const from = holds ? p.cut : p.cut - 14; part(a, 0, from, p.w, p.h - from); }
   const turn = sit ? me[0] + 20 : p.cut;
   ctx.translate(p.ax, turn - up); ctx.rotate(lean); ctx.scale(1, grow); ctx.translate(-p.ax, -turn);
   if (holds) part(holds, act === "pray" ? GW : 0, sit ? GH : 0, GW - 1, GH - 1, p.split - GX, p.cut - GY);
-  else if (bent) part(bent, sit ? 0 : BW, 0, Math.min(p.w, BW), BH, 0, 0); else part(a, 0, 0, p.w, p.cut);
+  else if (bent) part(bent, 0, 0, Math.min(p.w, BW), BH, 0, 0); else part(a, 0, 0, p.w, p.cut);
   ctx.restore();
 
   badge();
