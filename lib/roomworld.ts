@@ -233,7 +233,7 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
   for (const { b, s, x, y } of spot) {
     if (!b.name) continue;
     const [sx, sy] = toScreen(x, y - tall(s) - 3);
-    ctx.font = "600 12px Figtree Variable, system-ui, sans-serif";
+    ctx.font = "600 12px -apple-system, Inter Variable, system-ui, sans-serif";
     const name = b.name.length > 16 ? b.name.slice(0, 15) + "…" : b.name;
     const tw = ctx.measureText(name).width + 22;
     ctx.fillStyle = "rgba(42,25,22,.82)"; roundRect(ctx, sx - tw / 2, sy - 10, tw, 20, 10); ctx.fill();
@@ -249,7 +249,7 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
     }
     ctx.fillStyle = "#fff"; ctx.fillText(name, sx + 5, sy + 0.5);
     if (b.say && b.say.until > t) {
-      ctx.font = "500 14px Figtree Variable, system-ui, sans-serif";
+      ctx.font = "500 14px -apple-system, Inter Variable, system-ui, sans-serif";
       const lines = wrap(ctx, b.say.text, 184).slice(0, 3);
       const bw = Math.min(208, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24), bh = lines.length * 20 + 12;
       const by = sy - 14 - bh;

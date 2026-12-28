@@ -10,11 +10,12 @@ import {
   AvDove, AvOlive, AvLamp, AvFish, AvAnchor, AvWheat, AvMountain, AvStar, AvBoat, AvVine, AvScroll, AvSunrise,
   HandsPraying, LockIcon, LockOpen, Prohibit, PlusIcon, SignOut, ChatText, DoorOpen, SpeakerSlash, SpeakerHigh,
   CalendarBlank, LinkIcon, MapTrifold, Send, Trash2, Users, Flag, MoreHorizontal, Share2, Check, X,
-  ChevronLeft, ChevronRight, BookOpenText, Moon, Bell, Mic, MicOff, Headphones, PhoneX, type Icon,
+  ChevronLeft, ChevronRight, BookOpenText, Moon, SettingsIcon, Bell, Mic, MicOff, Headphones, PhoneX, type Icon,
 } from "./icons";
 import { SignIn } from "./SignIn";
 import { Logo } from "./Logo";
 import LivingRoom from "./LivingRoom";
+import Home, { Sky, type HomeTab } from "./Home";
 import AvatarMaker from "./AvatarMaker";
 import RoomWorld, { type Bus } from "./RoomWorld";
 import VoiceBar from "./VoiceBar";
@@ -48,7 +49,7 @@ const REASONS: [string, string][] = [
 
 export function Avatar({ p, size = 36 }: { p?: (Pick<Person, "avatar"> & { look?: unknown }) | null; size?: number }) {
   const look = cleanLook(p?.look);
-  if (look) return <span className="rm-av face" style={{ width: size, height: size }}><img src={faceSrc(look)} alt="" /></span>;
+  if (look) return <span className={`rm-av face tint${look.c % 6}`} style={{ width: size, height: size }}><img src={faceSrc(look)} alt="" /></span>;
   const k = (p?.avatar ?? "dove") as AvatarKey;
   const I = AV[k] ?? AvDove;
   return <span className="rm-av" style={{ width: size, height: size, ["--h" as string]: AV_HUE[k] }}><I size={Math.round(size * 0.5)} /></span>;
@@ -66,7 +67,7 @@ export function typedRef(s: string): string | null {
   return `${b.osis}.${Number(m[2])}.${m[3] ? Number(m[3]) : 1}`;
 }
 const label = (osis: string) => { try { return refLabel(osis); } catch { return osis; } };
-const when = (iso: string) => {
+export const when = (iso: string) => {
   const d = new Date(iso), now = new Date();
   const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   return d.toDateString() === now.toDateString() ? t : `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${t}`;
@@ -136,6 +137,7 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
   const { ready, signedIn, uid, me } = useMe();
   const [roomId, setRoomId] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState<string | null>(null);
+  const [tab, setTab] = useState<HomeTab>("today");
 
   // a link to a room ("#room/ABCD2345") opens its preview
   useEffect(() => { if (code) { setJoinCode(code.toUpperCase()); setRoomId(null); } }, [code]);
@@ -147,9 +149,9 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
       onBack={() => openRoom(null)} onFollow={openAtlas} onReturn={() => {}} onDismiss={() => openRoom(null)} />;
   }
 
-  if (ready && signedIn && me) return (
+  if (ready && signedIn && me && uid) return (
     <>
-      <Lobby me={me} onOpen={openRoom} onJoin={setJoinCode} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />
+      <Home uid={uid} me={me} tab={tab} setTab={setTab} onOpen={openRoom} onJoin={setJoinCode} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />
       {joinCode && (
         <JoinSheet code={joinCode} onClose={() => { setJoinCode(null); clearCode(); }} onIn={(id) => { setJoinCode(null); clearCode(); openRoom(id); }} />
       )}
@@ -157,123 +159,29 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
   );
   // "Create a room" from a shortcut opens the room maker once you are signed in and have a character
   return (
-    <Home style="chapel" top={ready && signedIn && <button className="round glass" onClick={onSettings} aria-label="Settings"><MoreHorizontal size={20} /></button>}>
-      {!ready ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : !signedIn ? (
-        <>
-          <section className="hero">
-            <div className="hero-words">
-              <h1>Pray and read the Bible together</h1>
-              <p>Walk into a small, invite-only room as your own character. Share prayer requests, read a passage verse by verse, and talk.</p>
-            </div>
-            <div className="panel glass-2">
-              <h2>Come in</h2>
-              <SignIn />
-            </div>
-          </section>
-          <Promises />
-        </>
-      ) : (
-        <section className="hero hero-make">
-          <div className="hero-words">
-            <h1>Make your character</h1>
-            <p>This is who people see when you walk in. You can change it any time.</p>
+    <div className="home" aria-label="Dwell">
+      <Sky />
+      <main className="page door">
+        <header className="top"><Logo />{ready && signedIn && <button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button>}</header>
+        {!ready ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : !signedIn ? <>
+          <h1 className="say">Pray <span className="em" aria-hidden>🙏</span> and read the Bible <span className="em" aria-hidden>📖</span> together<span>, in small rooms with people you know.</span></h1>
+          <div className="deck">
+            <section className="card scene"><LivingRoom style="house" /><p><strong>Walk in as your own character</strong><small>Sit down, read a passage verse by verse, and talk.</small></p></section>
+            <section className="card"><h2>Come in</h2><SignIn /></section>
+            <section className="card wide"><ul className="rows">{([["🙏", "Pray for each other", "Share a request, and see when someone has prayed for you."], ["📖", "Read together", "The host leads, and the passage changes on every screen."], ["🔒", "Invite-only", "No private messages, links, phone numbers or money requests."]] as const).map(([e, t, x]) => (
+              <li key={t} className="row"><span className="row-em em" aria-hidden>{e}</span><span className="row-main wrap"><strong>{t}</strong><small>{x}</small></span></li>))}</ul></section>
           </div>
-          <div className="panel glass-2"><ProfileForm me={null} done={() => {}} /></div>
-        </section>
-      )}
-    </Home>
-  );
-}
-
-/** the home screen's frame: a living room across the whole width, the header over it, and the rest of the page in its light */
-function Home({ style, me, top, children }: { style: Style; me?: Person | null; top?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="home" data-place={style} aria-label="Dwell">
-      <LivingRoom style={style} me={cleanLook(me?.look)} />
-      <header className="home-top"><span className="glass home-logo"><Logo /></span>{top}</header>
-      <main className="home-main">{children}</main>
+        </> : <>
+          <h1 className="say">Make your character<span>. This is who people see when you walk in.</span></h1>
+          <div className="deck one"><section className="card"><ProfileForm me={null} done={() => {}} /></section></div>
+        </>}
+      </main>
     </div>
   );
 }
 
-function Promises() {
-  return (
-    <ul className="promise">
-      <li><HandsPraying size={32} /><strong>Pray for each other</strong><span>Share a request, and see when someone has prayed for you.</span></li>
-      <li><BookOpenText size={32} /><strong>Read together</strong><span>The host leads, and the passage changes on every screen.</span></li>
-      <li><LockIcon size={32} /><strong>Safe by design</strong><span>Invite-only, no private messages, and no links, phone numbers or money requests.</span></li>
-    </ul>
-  );
-}
-
-/* ───────────── your rooms, create, join ───────────── */
-const starts = (r: Room) => (r.starts_at && new Date(r.starts_at) > new Date() ? new Date(r.starts_at).getTime() : 0);
-const greeting = () => { const h = new Date().getHours(); return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
-const styleOf = (r?: Room | null) => (r?.style && r.style in STYLES ? r.style : "chapel") as Style;
-
-function Lobby({ me, onOpen, onJoin, onSettings, create, onCreateShown }: { me: Person; onOpen: (id: string) => void; onJoin: (code: string) => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void }) {
-  const [rooms, setRooms] = useState<Room[] | null>(null);
-  const [creating, setCreating] = useState(!!create);
-  useEffect(() => { if (create) { setCreating(true); onCreateShown?.(); } }, [create]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [code, setCode] = useState("");
-  const [err, setErr] = useState("");
-  useEffect(() => { myRooms().then(setRooms).catch((e) => { setRooms([]); setErr(why(e)); }); }, []);
-  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const active = (rooms ?? []).filter((r) => !r.ended);
-  const past = (rooms ?? []).filter((r) => r.ended);
-  // the room to walk into first: the next one starting within a day, or the first of yours. Its picture is the page's
-  const soon = active.filter((r) => starts(r) && starts(r) - Date.now() < 864e5).sort((a, b) => starts(a) - starts(b))[0];
-  const first = soon ?? active[0];
-  const rest = active.filter((r) => r !== first);
-  const make = (cls: string) => <button className={cls} onClick={() => setCreating(true)}><PlusIcon size={20} /> Create a room</button>;
-  return (
-    <Home style={styleOf(first)} me={me} top={<button className="round glass home-me" onClick={onSettings} aria-label="Settings"><Avatar p={me} size={48} /></button>}>
-      <section className="hero">
-        <div className="hero-words">
-          <h1>{greeting()}, {me.name}</h1>
-          {rooms !== null && !first && <p>You have no rooms yet. Create one and share its code with friends, family or your small group.</p>}
-        </div>
-        <div className="hero-side">
-          {rooms === null ? <div className="panel glass-2 rm-empty"><span className="rm-dot-pulse" /></div> : first && (
-            <div className="panel glass-2 first-room">
-              <RoomFacts r={first} />
-              <h2>{first.name}</h2>
-              <button className="ss-primary" onClick={() => onOpen(first.id)}><DoorOpen size={20} /> Walk in</button>
-            </div>
-          )}
-          {rooms !== null && <div className="panel glass start">
-            {make(first ? "ss-secondary" : "ss-primary")}
-            <form className="rm-code" onSubmit={(e) => { e.preventDefault(); if (clean.length === 8) onJoin(clean); }}>
-              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Have a code?" maxLength={12} aria-label="Room code" autoCapitalize="characters" spellCheck={false} />
-              <button type="submit" disabled={clean.length !== 8}>Join</button>
-            </form>
-          </div>}
-          {err && <p className="rm-err panel glass-2">{err}</p>}
-        </div>
-      </section>
-
-      {rest.length > 0 && <section className="shelf"><h2>Your other rooms</h2><div className="room-cards">{rest.map((r) => (
-        <button key={r.id} className="room-card" onClick={() => onOpen(r.id)}>
-          <img src={preview(styleOf(r))} alt="" loading="lazy" />
-          <span className="glass"><strong>{r.name}</strong><RoomFacts r={r} /></span>
-        </button>
-      ))}</div></section>}
-      {past.length > 0 && <section className="shelf"><h3>Ended</h3><div className="rm-list">{past.slice(0, 10).map((r) => (
-        <button key={r.id} className="rm-row" onClick={() => onOpen(r.id)}><span><strong>{r.name}</strong><RoomFacts r={r} /></span><ChevronRight size={20} /></button>
-      ))}</div></section>}
-      <p className="ss-note home-foot">Prayer requests are seen only by the people in the room and disappear after 30 days. Report anything that worries you; the host can remove people.</p>
-      {creating && <CreateSheet onClose={() => setCreating(false)} onMade={(r) => { setCreating(false); onOpen(r.id); }} />}
-    </Home>
-  );
-}
-
-/** what a room is for, and when it starts, on one small line */
-function RoomFacts({ r }: { r: Room }) {
-  const I = KIND_ICON[r.kind];
-  return <small className="facts"><I size={20} /> {KINDS[r.kind].label}{starts(r) ? ` · ${when(r.starts_at!)}` : ""}{r.locked && !r.ended ? " · Locked" : ""}</small>;
-}
-
-function CreateSheet({ onClose, onMade }: { onClose: () => void; onMade: (r: Room) => void }) {
+/* ───────────── create, join ───────────── */
+export function CreateSheet({ onClose, onMade }: { onClose: () => void; onMade: (r: Room) => void }) {
   const [name, setName] = useState("");
   const [kind, setKind] = useState<RoomKind>("prayer");
   const [style, setStyle] = useState<Style>("chapel");
@@ -503,7 +411,7 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
 
   if (R.gone) {
     return hidden ? null : (
-      <div className="home"><main className="home-main gone">
+      <div className="home"><main className="page">
         <header className="ss-head"><button className="round inner" onClick={onBack} aria-label="Back"><ChevronLeft size={20} /></button><strong>Room</strong></header>
         <p className="rm-muted">You are no longer in this room.</p>
       </main></div>

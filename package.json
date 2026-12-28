@@ -10,9 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/figtree": "^6.0.0",
-    "@fontsource-variable/gabarito": "^6.0.0",
-    "@fontsource-variable/literata": "^6.0.1",
+    "@fontsource-variable/inter": "^6.0.1",
     "@phosphor-icons/react": "^2.1.10",
     "@supabase/supabase-js": "2.57.4",
     "next": "15.5.31",

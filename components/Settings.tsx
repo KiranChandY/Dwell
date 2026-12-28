@@ -61,9 +61,9 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
         </div>
 
         <div className="dw-set">
-          <span className="dw-set-k"><Moon size={20} /><span><strong>Light</strong><small>At night the rooms are lit by their lamps</small></span></span>
+          <span className="dw-set-k"><Moon size={20} /><span><strong>Light</strong><small>Auto follows your device. At night, lamps light the rooms</small></span></span>
           <div className="ss-seg">
-            {([["auto", "Auto"], ["day", "Day"], ["night", "Night"]] as [Light, string][]).map(([k, l]) => <button key={k} className={light === k ? "on" : ""} aria-pressed={light === k} onClick={() => setLight(k)}>{l}</button>)}
+            {([["day", "Day"], ["night", "Night"], ["auto", "Auto"]] as [Light, string][]).map(([k, l]) => <button key={k} className={light === k ? "on" : ""} aria-pressed={light === k} onClick={() => setLight(k)}>{l}</button>)}
           </div>
         </div>
 

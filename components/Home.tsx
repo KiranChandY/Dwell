@@ -1,0 +1,299 @@
+"use client";
+/** Home, once you are in: Today, Rooms, Prayer, People and You, along a bar at the bottom. */
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Avatar, CreateSheet, Sheet, when } from "./Rooms";
+import { ChevronLeft, ChevronRight, DoorOpen, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, SquaresFour, UserIcon, Users, ArrowUp, ArrowFewer, type Icon } from "./icons";
+import { KINDS, setPrayed, why, type Person, type Prayer, type Room } from "@/lib/rooms";
+import { preview, STYLES, type Style } from "@/lib/roomworld";
+import { useLately, streak, dayOf, addDays, weekOf, ago, span, WHAT, DAY, type Event, type Kind, type Lately } from "@/lib/activity";
+
+export type HomeTab = "today" | "rooms" | "prayer" | "people" | "you";
+const TABS: [HomeTab, string, Icon][] = [["today", "Today", HouseLine], ["rooms", "Rooms", SquaresFour], ["prayer", "Prayer", HandsPraying], ["people", "People", Users], ["you", "You", UserIcon]];
+const KINDS_OF = Object.keys(WHAT) as Kind[];
+const styleOf = (r: Room) => (r.style && r.style in STYLES ? r.style : "chapel") as Style;
+const n = (x: number, one: string, many = one + "s") => `${x} ${x === 1 ? one : many}`;
+const later = (r: Room) => (r.starts_at && new Date(r.starts_at).getTime() > Date.now() ? new Date(r.starts_at).getTime() : 0);
+/** an emoji, kept on the same line as the word after it */
+const E = ({ children }: { children: string }) => <><span className="em" aria-hidden>{children}</span>{"\u2060"}</>;
+
+/** the sky for the time of day, behind the top of a page */
+export function Sky() {
+  const [h, set] = useState<string>("day");
+  useEffect(() => { const x = new Date().getHours(); set(x < 5 || x >= 21 ? "night" : x < 9 ? "dawn" : x < 17 ? "day" : "dusk"); }, []);
+  return <div className={`sky ${h}`} aria-hidden><i /></div>;
+}
+function Card({ title, icon, more, children, className = "" }: { title?: ReactNode; icon?: string; more?: ReactNode; children: ReactNode; className?: string }) {
+  return <section className={`card ${className}`}>{title && <header className="card-head"><h2>{icon && <E>{icon}</E>}{title}</h2>{more}</header>}{children}</section>;
+}
+const Legend = ({ none }: { none?: boolean }) => <ul className="legend">{KINDS_OF.map((k) => <li key={k}><i style={{ background: WHAT[k].color }} />{WHAT[k].label}</li>)}{none && <li><i className="hatch" />Quiet</li>}</ul>;
+
+type P = { d: Lately; uid: string; me: Person; go: (t: HomeTab) => void; onOpen: (id: string) => void; onCreate: () => void; pray: (p: Prayer) => void };
+
+export default function Home({ uid, me, tab, setTab, onOpen, onJoin, onSettings, create, onCreateShown }: {
+  uid: string; me: Person; tab: HomeTab; setTab: (t: HomeTab) => void; onOpen: (id: string) => void; onJoin: (code: string) => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void;
+}) {
+  const { d, err, refresh } = useLately(uid);
+  const [creating, setCreating] = useState(!!create);
+  useEffect(() => { if (create) { setCreating(true); onCreateShown?.(); } }, [create]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [, tick] = useState(0);
+  useEffect(() => { const t = window.setInterval(() => tick((x) => x + 1), 30000); return () => window.clearInterval(t); }, []);
+  const [bad, setBad] = useState("");
+  const [busy, setBusy] = useState<Set<number>>(new Set());
+  const pray = async (p: Prayer) => {
+    if (busy.has(p.id)) return;
+    setBusy((s) => new Set(s).add(p.id)); setBad("");
+    try { await setPrayed(p, uid, !d?.prayed.has(p.id)); await refresh(); } catch (e) { setBad(why(e)); }
+    setBusy((s) => { const x = new Set(s); x.delete(p.id); return x; });
+  };
+  const go = (t: HomeTab) => { setTab(t); document.querySelector(".home")?.scrollTo(0, 0); };
+  const props = d && { d, uid, me, go, onOpen, onCreate: () => setCreating(true), pray };
+  return (
+    <div className="home has-tabs" aria-label="Dwell">
+      {tab === "today" && <Sky />}
+      <main className="page" key={tab}>
+        {(err || bad) && <p className="rm-err card pad" role="alert">{bad || err}</p>}
+        {!props ? !err && <div className="rm-empty"><span className="rm-dot-pulse" /></div>
+          : tab === "today" ? <Today {...props} /> : tab === "rooms" ? <RoomsTab {...props} onJoin={onJoin} />
+          : tab === "prayer" ? <PrayerTab {...props} /> : tab === "people" ? <PeopleTab {...props} /> : <You {...props} onSettings={onSettings} />}
+        {!props && err && <button className="ss-secondary" onClick={onSettings}>Settings</button>}
+      </main>
+      <nav className="tabs glass" aria-label="Main">
+        {TABS.map(([k, l, I]) => <button key={k} className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}><I size={24} fill={tab === k ? "currentColor" : undefined} /><small>{l}</small></button>)}
+      </nav>
+      {creating && <CreateSheet onClose={() => setCreating(false)} onMade={(r) => { setCreating(false); onOpen(r.id); }} />}
+    </div>
+  );
+}
+
+/* ───────────── today ───────────── */
+function Today({ d, uid, me, go, onOpen, onCreate, pray }: P) {
+  const today = dayOf(Date.now()), week = d.events.filter((e) => e.t >= addDays(today, -6));
+  const mine = d.events.filter((e) => e.who === uid && e.kind === "prayed"), open = d.rooms.filter((r) => !r.ended);
+  const next = open.filter(later).sort((a, b) => later(a) - later(b))[0];
+  const first = next && later(next) - Date.now() < DAY ? next : open.find((r) => !later(r)) ?? next;
+  const asks = d.prayers.filter((p) => p.author !== uid && !d.prayed.has(p.id) && open.some((r) => r.id === p.room_id));
+  const mineToday = mine.filter((e) => e.t >= today).length, words = d.events.filter((e) => e.kind === "said" && e.t >= today).length;
+  const s = streak(d.events, uid), waits = first ? later(first) : 0;
+  return (
+    <>
+      <header className="top">
+        <button className="top-me" onClick={() => go("you")} aria-label="You"><Avatar p={me} size={48} /></button>
+        <button className="chip big" onClick={onCreate}><PlusIcon size={20} /> New room</button>
+      </header>
+      {!open.length ? <h1 className="say">Welcome, {me.name}<span>. Create a</span> <E>🏡</E>room <span>or join one with a</span> <E>🔑</E>code<span>.</span></h1> : <h1 className="say">
+        <span>Today: </span>{mineToday ? <><E>🙏</E>You prayed for {n(mineToday, "request")}</> : <><E>🙏</E>{n(asks.length, "request")} to pray for</>}
+        {words > 0 ? <><span>, </span><E>💬</E>{n(words, "message")}</> : null}
+        <span> and </span>{next && dayOf(later(next)) === today ? <><E>🕯️</E>{next.name} at {when(next.starts_at!)}</> : <><E>🏡</E>{n(open.length, "room")} open</>}<span>.</span>
+      </h1>}
+      <div className="deck">
+        {asks[0] && (
+          <section className="ask">
+            <span className="ask-em em" aria-hidden>🙏</span>
+            <div><small>{asks[0].author ? d.people[asks[0].author]?.name ?? "Someone" : "Someone"} asks for prayer</small><p>{asks[0].body}</p></div>
+            <div className="ask-do"><button className="ask-yes" onClick={() => pray(asks[0])}>I prayed</button><button className="ask-no" onClick={() => go("prayer")}>See all</button></div>
+          </section>
+        )}
+        <section className="card now">
+          {first ? <>
+            <strong className="big">{waits ? span(waits - Date.now()) : first.name}</strong>
+            <p><i className="dot" />{waits ? `Until ${first.name}` : `Open now · ${n(d.members.filter((m) => m.room_id === first.id).length, "person", "people")}`}</p>
+            <button className="ss-primary" onClick={() => onOpen(first.id)}><DoorOpen size={20} /> Walk in</button>
+          </> : <>
+            <strong className="big">Your first room</strong>
+            <p>Create one and share its code with people you know.</p>
+            <button className="ss-primary" onClick={onCreate}><PlusIcon size={20} /> Create a room</button>
+            <button className="link" onClick={() => go("rooms")}>I have a code</button>
+          </>}
+          <div className="ticks">
+            <Ticks events={week} />
+            <Legend none={!week.length} />
+            <small>In your rooms, last 7 days</small>
+          </div>
+          <div className="tiles">
+            <button className="tile pink" onClick={() => go("prayer")}><strong>{mine.filter((e) => e.t >= addDays(today, -6)).length}</strong><small>You prayed</small><E>🙏</E></button>
+            <button className="tile green" onClick={() => go("prayer")}><strong>{asks.length}</strong><small>To pray for</small><E>🌅</E></button>
+          </div>
+        </section>
+        <button className="card flame-row" onClick={() => go("you")}>
+          <span className="flame-ic"><Flame size={32} fill="currentColor" /></span>
+          <span>{s.now ? <strong>{n(s.now, "day")}</strong> : <strong className="off">Start a streak</strong>}<small>{s.now ? "Praying for someone, in a row" : "Pray for one request today"}</small></span><ChevronRight size={20} />
+        </button>
+        {open.length > 0 && <Card title="Your rooms" icon="🏡" more={<button className="link" onClick={() => go("rooms")}>See all {open.length}</button>}>
+          <RoomRows d={d} rooms={[...open].sort((a, b) => Number(b === first) - Number(a === first)).slice(0, 3)} onOpen={onOpen} /></Card>}
+      </div>
+    </>
+  );
+}
+/** the week as fifty small bars, shared out by what people did */
+function Ticks({ events }: { events: Event[] }) {
+  const N = 56, by = KINDS_OF.map((k) => events.filter((e) => e.kind === k).length), all = by.reduce((a, b) => a + b, 0);
+  let sum = 0; const ends = by.map((x) => (sum += x));
+  return <div className="tick-row" role="img" aria-label={all ? KINDS_OF.map((k, i) => `${WHAT[k].label} ${by[i]}`).join(", ") : "Nothing yet this week"}>
+    {Array.from({ length: N }, (_, i) => { const k = all ? ends.findIndex((e) => ((i + 0.5) / N) * all < e) : -1; return <i key={i} className={k < 0 ? "hatch" : ""} style={k < 0 ? undefined : { background: WHAT[KINDS_OF[k]].color }} />; })}
+  </div>;
+}
+
+/* ───────────── rooms ───────────── */
+function RoomRows({ d, rooms, onOpen }: { d: Lately; rooms: Room[]; onOpen: (id: string) => void }) {
+  return <ul className="rows">{rooms.map((r) => {
+    const who = d.members.filter((m) => m.room_id === r.id && d.people[m.user_id]);
+    return <li key={r.id}><button className="row" onClick={() => onOpen(r.id)}>
+      <img className="row-pic" src={preview(styleOf(r))} alt="" loading="lazy" />
+      <span className="row-main"><strong>{r.name}</strong><small><i className="dot" style={{ background: r.ended ? "var(--ink-3)" : later(r) ? "var(--c-orange)" : undefined }} />{r.ended ? "Ended" : later(r) ? `Starts ${when(r.starts_at!)}` : KINDS[r.kind].label}{r.locked && !r.ended ? " · Locked" : ""}</small></span>
+      <span className="faces">{who.slice(0, 3).map((m) => <Avatar key={m.user_id} p={d.people[m.user_id]} size={32} />)}</span><ChevronRight size={16} /></button></li>;
+  })}</ul>;
+}
+function RoomsTab({ d, onOpen, onCreate, onJoin }: P & { onJoin: (code: string) => void }) {
+  const [show, setShow] = useState<"open" | "later" | "ended">("open");
+  const [code, setCode] = useState("");
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const list = d.rooms.filter((r) => (show === "ended" ? r.ended : !r.ended && (show === "later" ? later(r) : !later(r))));
+  const open = d.rooms.filter((r) => !r.ended), up = open.filter(later).length;
+  return (
+    <>
+      <header className="top"><h1>Rooms</h1><button className="round card-btn" onClick={onCreate} aria-label="Create a room"><PlusIcon size={20} /></button></header>
+      <div className="ss-seg">{([["open", "Open"], ["later", "Upcoming"], ["ended", "Ended"]] as const).map(([k, l]) => <button key={k} className={show === k ? "on" : ""} aria-pressed={show === k} onClick={() => setShow(k)}>{l}</button>)}</div>
+      <p className="say small"><E>🏡</E>{n(open.length - up, "room")} <span>open, and</span> <E>🕯️</E>{n(up, "room")} <span>starting later.</span></p>
+      <div className="deck">
+        <Card>{list.length ? <RoomRows d={d} rooms={list} onOpen={onOpen} /> : <p className="none">{show === "open" ? "No open rooms yet." : show === "later" ? "Nothing is planned." : "No rooms have ended."}</p>}
+          {show !== "ended" && <button className="ss-primary" onClick={onCreate}><PlusIcon size={20} /> Create a room</button>}</Card>
+        <Card title="Join with a code" icon="🔑">
+          <form className="rm-code" onSubmit={(e) => { e.preventDefault(); if (clean.length === 8) onJoin(clean); }}>
+            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="8 letters and numbers" maxLength={12} aria-label="Room code" autoCapitalize="characters" spellCheck={false} />
+            <button type="submit" disabled={clean.length !== 8}>Join</button>
+          </form>
+          <small>Someone in the room can share it with you.</small>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+/* ───────────── prayer ───────────── */
+function PrayerTab({ d, uid, onOpen, pray }: P) {
+  const [show, setShow] = useState<"asks" | "week">("asks");
+  const open = new Set(d.rooms.filter((r) => !r.ended).map((r) => r.id)), roomName = (id: string) => d.rooms.find((r) => r.id === id)?.name ?? "";
+  const asks = d.prayers.filter((p) => open.has(p.room_id)), left = asks.filter((p) => p.author !== uid && !d.prayed.has(p.id)).length;
+  return (
+    <>
+      <header className="top"><h1>Prayer</h1></header>
+      <div className="ss-seg"><button className={show === "asks" ? "on" : ""} aria-pressed={show === "asks"} onClick={() => setShow("asks")}>Requests</button><button className={show === "week" ? "on" : ""} aria-pressed={show === "week"} onClick={() => setShow("week")}>Your week</button></div>
+      {show === "week" ? <Week d={d} uid={uid} /> : <>
+        <p className="say small"><E>🙏</E>{n(asks.length, "request")} <span>in your rooms,</span> <E>🌅</E>{left} <span>you haven’t prayed for yet.</span></p>
+        <div className="deck one">
+          {!asks.length && <Card><p className="none">When someone in your rooms shares a request, it shows here.</p></Card>}
+          {asks.map((p) => (
+            <section key={p.id} className="card request">
+              <header>{p.author ? <Avatar p={d.people[p.author]} size={40} /> : <span className="rm-av anon" style={{ width: 40, height: 40 }}><HandsPraying size={20} /></span>}<span><strong>{p.author === uid ? "You" : p.author ? d.people[p.author]?.name ?? "Someone" : "Anonymous"}</strong><small>{ago(new Date(p.created_at).getTime())}</small></span></header>
+              <p>{p.body}</p>
+              <footer><button className={`rm-prayed${d.prayed.has(p.id) ? " on" : ""}`} aria-pressed={d.prayed.has(p.id)} onClick={() => pray(p)}><HandsPraying size={20} fill={d.prayed.has(p.id) ? "currentColor" : undefined} /> {d.prayed.has(p.id) ? "You prayed" : "I prayed"}</button>
+                <button className="link" onClick={() => onOpen(p.room_id)}>{roomName(p.room_id)}</button></footer>
+            </section>
+          ))}
+        </div>
+      </>}
+    </>
+  );
+}
+function Week({ d, uid }: { d: Lately; uid: string }) {
+  const [back, setBack] = useState(0);
+  const start = addDays(weekOf(Date.now()), -7 * back), end = addDays(start, 7), before = addDays(start, -7);
+  const mine = d.events.filter((e) => e.who === uid), inside = mine.filter((e) => e.t >= start && e.t < end), prior = mine.filter((e) => e.t >= before && e.t < start);
+  const count = (l: Event[], k: Kind) => l.filter((e) => e.kind === k).length;
+  const known = before >= d.since, diff = count(inside, "prayed") - count(prior, "prayed");
+  const day = (t: number) => new Date(t).toLocaleDateString([], { month: "short", day: "numeric" });
+  return (
+    <>
+      <div className="week-nav"><strong><E>📅</E>{back === 0 ? "This week" : back === 1 ? "Last week" : `${day(start)} to ${day(addDays(end, -1))}`}</strong>
+        <button className="round" onClick={() => setBack(back + 1)} disabled={before < d.since} aria-label="The week before"><ChevronLeft size={20} /></button><button className="round" onClick={() => setBack(back - 1)} disabled={!back} aria-label="The week after"><ChevronRight size={20} /></button></div>
+      <p className="say small"><span>You prayed for</span> <E>🙏</E>{n(count(inside, "prayed"), "request")}{known && diff !== 0 && <><span>, {diff > 0 ? "up" : "down"} by</span> {Math.abs(diff)}</>}<span>, and shared</span> <E>🕊️</E>{count(inside, "asked")}<span>.</span></p>
+      <div className="deck">
+        <Card>
+          <div className="chart-head"><small>Your days, 12 AM to 12 AM</small><h2>Every day of the week</h2></div>
+          <div className="chart">
+            <div className="chart-axis"><span /><div>{["12 AM", "6 AM", "12 PM", "6 PM", "12 AM"].map((x, i) => <small key={i}>{x}</small>)}</div></div>
+            {Array.from({ length: 7 }, (_, i) => { const a = addDays(start, i), b = addDays(start, i + 1), l = inside.filter((e) => e.t >= a && e.t < b); return (
+              <div key={i} className="chart-row"><small>{new Date(a).toLocaleDateString([], { weekday: "short" })}</small>
+                <div className="lane" role="img" aria-label={l.length ? KINDS_OF.map((k) => `${WHAT[k].label} ${count(l, k)}`).join(", ") : "Quiet"}>{l.map((e, j) => <i key={j} style={{ left: `${((e.t - a) / (b - a)) * 96}%`, background: WHAT[e.kind].color }} />)}</div></div>); })}
+          </div>
+          <Legend />
+        </Card>
+        <Card title="All together" icon="🗓️">
+          <ul className="rows">{KINDS_OF.map((k) => { const x = count(inside, k), y = x - count(prior, k), I = k === "prayed" ? HandsPraying : k === "asked" ? PlusIcon : Pencil; return (
+            <li key={k} className="row"><span className="row-ic" style={{ background: WHAT[k].color }}><I size={20} /></span><span className="row-main"><strong>{WHAT[k].label}</strong><small>{!known ? "\u00a0" : y === 0 ? "Same as the week before" : <>{y > 0 ? <ArrowUp size={16} /> : <ArrowFewer size={16} />}{Math.abs(y)} {y > 0 ? "more" : "fewer"} than the week before</>}</small></span><strong>{x}</strong></li>); })}</ul>
+          <small>Requests you share without your name aren’t counted here.</small>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+/* ───────────── people ───────────── */
+function PeopleTab({ d, uid, onOpen }: P) {
+  const [all, setAll] = useState(false);
+  const [who, setWho] = useState<string | null>(null);
+  const today = dayOf(Date.now()), days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const list = useMemo(() => Object.values(d.people).filter((p) => p.user_id !== uid && d.members.some((m) => m.user_id === p.user_id))
+    .map((p) => { const ev = d.events.filter((e) => e.who === p.user_id); return { p, ev, last: ev[0] as Event | undefined, week: ev.filter((e) => e.t >= addDays(dayOf(Date.now()), -6)) }; })
+    .sort((a, b) => (b.last?.t ?? 0) - (a.last?.t ?? 0)), [d, uid]);
+  const lately = list.filter((x) => x.last && x.last.t > Date.now() - 2 * DAY);
+  const peak = Math.max(1, ...list.flatMap((x) => days.map((t) => x.week.filter((e) => dayOf(e.t) === t).length)));
+  const chosen = list.find((x) => x.p.user_id === who);
+  if (!list.length) return <><header className="top"><h1>People</h1></header><Card><p className="none">People you share a room with show here. Invite someone to one of your rooms.</p></Card></>;
+  return (
+    <>
+      <header className="top"><h1>People</h1></header>
+      <div className="deck">
+        {lately.length > 0 && <Card title="Around lately" icon="📍"><ul className="around">{lately.map(({ p, last }) => (
+          <li key={p.user_id}><button onClick={() => setWho(p.user_id)}><span className="ring" style={{ borderColor: WHAT[last!.kind].color }}><Avatar p={p} size={72} /></span><strong>{p.name}</strong><small>{WHAT[last!.kind].label}<br />{ago(last!.t)}</small></button></li>))}</ul></Card>}
+        <Card title="Last 7 days" icon="🗓️" more={list.length > 6 && <button className="link" onClick={() => setAll(!all)}>{all ? "Show fewer" : `See all ${list.length}`}</button>}>
+          <ul className="rows">{list.slice(0, all ? undefined : 6).map(({ p, last, week }) => (
+            <li key={p.user_id}><button className="row" onClick={() => setWho(p.user_id)}><Avatar p={p} size={48} />
+              <span className="row-main"><strong>{p.name}</strong><small>{last ? <><i className="dot" style={{ background: WHAT[last.kind].color }} />{WHAT[last.kind].did} {ago(last.t)}</> : "Nothing shared yet"}</small></span>
+              <span className="mini"><span aria-hidden>{days.map((t) => <i key={t}>{KINDS_OF.map((k) => { const x = week.filter((e) => e.kind === k && dayOf(e.t) === t).length; return x ? <b key={k} style={{ height: `${(x / peak) * 100}%`, background: WHAT[k].color }} /> : null; })}</i>)}</span><small>{n(week.length, "time")}</small></span><ChevronRight size={16} /></button></li>))}</ul>
+          <Legend />
+        </Card>
+      </div>
+      {chosen && <Sheet title={chosen.p.name} onClose={() => setWho(null)}>
+        <div className="rm-preview"><Avatar p={chosen.p} size={96} />{chosen.p.bio && <p>{chosen.p.bio}</p>}</div>
+        <RoomRows d={d} rooms={d.rooms.filter((r) => d.members.some((m) => m.room_id === r.id && m.user_id === who))} onOpen={onOpen} />
+      </Sheet>}
+    </>
+  );
+}
+
+/* ───────────── you ───────────── */
+function You({ d, uid, me, go, onSettings }: P & { onSettings: () => void }) {
+  const s = streak(d.events, uid), today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid);
+  const c = (k: Kind) => mine.filter((e) => e.kind === k).length, open = d.rooms.filter((r) => !r.ended);
+  const met = new Set(d.members.map((m) => m.user_id)).size - 1;
+  const badges: [string, string, string, number, number][] = [
+    ["First prayer", "Pray for a request", "🙏", c("prayed"), 1], ["Open heart", "Share a request", "🕊️", c("asked"), 1], ["Host", "Create a room", "🏡", d.rooms.filter((r) => r.host === uid).length, 1],
+    ["Gathered", "Share rooms with 5 people", "🤝", met, 5], ["Faithful", "Pray 7 days in a row", "🔥", s.best, 7], ["Intercessor", "Pray for 25 requests", "🌅", c("prayed"), 25],
+  ];
+  const got = badges.filter((b) => b[3] >= b[4]).length;
+  return (
+    <>
+      <header className="top"><h1>You</h1><button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button></header>
+      <section className="me">
+        <span className="me-place" style={{ backgroundImage: `url(${preview(open[0] ? styleOf(open[0]) : "garden")})` }} aria-hidden />
+        <span className="me-face"><Avatar p={me} size={144} /></span>
+        <span className="chip l"><E>🏡</E>{n(open.length, "room")}</span><span className="chip r"><E>🙏</E>{n(c("prayed"), "prayer")}</span>
+        <h2>{me.name}</h2><p>{me.bio || "Add a short line in Settings"}</p>
+      </section>
+      <div className="deck">
+        <Card title="Streak" icon="🔥">
+          <div className="streak"><strong>{n(s.now, "day")}</strong><p>Praying for someone, in a row</p>
+            <ol>{Array.from({ length: 7 }, (_, i) => { const t = addDays(today, i - 6), on = s.days.has(t); return <li key={t} className={on ? "on" : t === today ? "open" : ""}><Flame size={32} fill={on || t !== today ? "currentColor" : undefined} /><small>{new Date(t).toLocaleDateString([], { weekday: "short" })}</small></li>; })}</ol></div>
+          <dl><div><dt>Current</dt><dd>{n(s.now, "day")}</dd></div><div><dt>Best</dt><dd>{n(s.best, "day")}</dd></div><div><dt>In all</dt><dd>{n(s.days.size, "day")}</dd></div></dl>
+          {!s.days.has(today) && <button className="ss-secondary" onClick={() => go("prayer")}>Pray for a request</button>}
+        </Card>
+        <Card title="Badges" icon="🏅" more={<small>{got} of {badges.length}</small>}>
+          <ul className="badges">{badges.map(([name, how, em, x, goal]) => (
+            <li key={name} className={x >= goal ? "on" : ""}><Medal em={em} /><strong>{name}</strong><small>{x >= goal ? "Earned" : goal > 1 ? `${x} of ${goal}` : how}</small></li>))}</ul>
+        </Card>
+      </div>
+    </>
+  );
+}
+const Medal = ({ em }: { em: string }) => <span className="medal" aria-hidden><svg viewBox="0 0 64 64" width="72" height="72"><path className="m-tail" d="m20 44-3 17 8-4 5 5 2-10 2 10 5-5 8 4-3-17z" /><path className="m-rim" d="M32 3 56 17v28L32 59 8 45V17z" strokeLinejoin="round" /><path className="m-in" d="M32 11 49 21v20L32 51 15 41V21z" /></svg><span className="em">{em}</span></span>;

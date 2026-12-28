@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/figtree/wght.css";
-import "@fontsource-variable/gabarito/wght.css";
-import "@fontsource-variable/literata/wght.css";
+import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import { LIGHT_BOOT } from "@/lib/light-boot";
 
@@ -17,7 +15,7 @@ export const metadata: Metadata = {
   openGraph: { title: "Dwell", description: "Pray and read the Bible together, in small invite-only rooms.", images: ["/icons/og.png"] },
   formatDetection: { telephone: false },
 };
-export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, themeColor: "#F3E0CF", viewportFit: "cover" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, themeColor: "#F8F9FC", viewportFit: "cover" };
 
 /** In production, the service worker that shows notifications and lets the installed app open quickly. */
 const BOOT = process.env.NODE_ENV === "production"
