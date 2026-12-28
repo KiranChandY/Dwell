@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, 
 import { RemindSheet, ReadSheet, RemindersSwitch, chapterName } from "./Remind";
 import { finish, type Reminder } from "@/lib/remind";
 import type { Translation } from "@/lib/passage";
-import { KINDS, setPrayed, why, type Person, type Prayer, type PublicRoom, type Room } from "@/lib/rooms";
+import { KINDS, setPrayed, why, type Person, type Prayer, type PublicRoom, type Room, type RoomKind } from "@/lib/rooms";
 import { useLately, streak, dayOf, addDays, weekOf, ago, span, WHAT, DAY, type Event, type Kind, type Lately } from "@/lib/activity";
 
 export type HomeTab = "today" | "rooms" | "prayer" | "people" | "you";
@@ -66,7 +66,7 @@ export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onFind,
       <main className="page" key={tab}>
         {(err || bad) && <p className="rm-err card pad" role="alert">{bad || err}</p>}
         {!props ? !err && <div className="rm-empty"><span className="rm-dot-pulse" /></div>
-          : tab === "today" ? <Today {...props} /> : tab === "rooms" ? <RoomsTab {...props} onJoin={onJoin} onFind={onFind} found={found} setFound={setFound} />
+          : tab === "today" ? <Today {...props} onFind={onFind} /> : tab === "rooms" ? <RoomsTab {...props} onJoin={onJoin} onFind={onFind} found={found} setFound={setFound} />
           : tab === "prayer" ? <PrayerTab {...props} /> : tab === "people" ? <PeopleTab {...props} /> : <You {...props} onReports={onReports} onSettings={onSettings} />}
         {!props && err && <button className="ss-secondary" onClick={onSettings}>Settings</button>}
       </main>
@@ -81,24 +81,49 @@ export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onFind,
 }
 
 /* ───────────── today ───────────── */
-function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, onRead, onFinish }: P) {
+/** the people in a room, gathered around the first of them; past five, how many more */
+function Cluster({ people, total }: { people: (Pick<Person, "avatar"> & { user_id: string; look?: unknown })[]; total: number }) {
+  if (!people.length) return null;
+  const few = people.slice(0, total > 5 ? 4 : 5), more = total - few.length;
+  return <span className={`cluster c${few.length + (more > 0 ? 1 : 0)}`} aria-hidden>{few.map((p, i) => <Avatar key={p.user_id} p={p} size={i ? 36 : 56} />)}{more > 0 && <i>+{more}</i>}</span>;
+}
+function Today({ d, uid, me, go, onFind, onOpen, onCreate, onDiscover, pray, onRemind, onRead, onFinish }: P & { onFind: (r: PublicRoom) => void }) {
   const today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid && e.kind === "prayed"), open = d.rooms.filter((r) => !r.ended);
   const next = open.filter(later).sort((a, b) => later(a) - later(b))[0];
-  // the room to show: one with someone in it, else the next to start within a day, else any that is open
-  const inside = (r: Room) => (d.here?.[r.id] ?? []).filter((id) => id !== uid && d.people[id]).map((id) => d.people[id]);
-  const live = open.filter((r) => inside(r).length).sort((a, b) => inside(b).length - inside(a).length)[0];
-  const first = live ?? (next && later(next) - Date.now() < DAY ? next : open.find((r) => !later(r)) ?? next), there = first ? inside(first) : [];
+  const [kind, setKind] = useState<RoomKind | null>(null), [all, setAll] = useState(false);
   const asks = d.prayers.filter((p) => p.author !== uid && !d.prayed.has(p.id) && open.some((r) => r.id === p.room_id));
   const mineToday = mine.filter((e) => e.t >= today).length, words = d.events.filter((e) => e.kind === "said" && e.t >= today).length;
   const nudge = d.reminders[0], from = nudge ? [...new Set(d.reminders.filter((r) => r.kind === nudge.kind && r.passage === nudge.passage).map((r) => d.people[r.from_user]?.name ?? "A friend"))] : [];
   const names = from.length > 2 ? `${from[0]} and ${from.length - 1} others` : from.join(" and ");
-  const s = streak(d.events, uid), waits = first && !live ? later(first) : 0;
-  const empty = !!first && !!d.here && !there.length && !waits;       // open, but nobody is in it
-  const others = first ? d.members.filter((m) => m.room_id === first.id && m.user_id !== uid && d.people[m.user_id]).map((m) => d.people[m.user_id]) : [];
+  const s = streak(d.events, uid);
+  // rooms with people in them first (mine, then public ones), then those starting within a day, then the ones used last
+  const face = (id: string) => d.people[id];
+  const feed = [
+    ...open.map((r) => {
+      const inside = (d.here?.[r.id] ?? []).filter((id) => id !== uid && face(id)).map(face), at = later(r);
+      const used = Math.max(new Date(r.created_at).getTime(), d.events.find((e) => e.room === r.id)?.t ?? 0);
+      return { id: r.id, r, here: inside.length, faces: inside.length ? inside : d.members.filter((m) => m.room_id === r.id && m.user_id !== uid && face(m.user_id)).map((m) => face(m.user_id)),
+        host: r.host === uid ? undefined : face(r.host)?.name, pub: r.is_public, line: inside.length ? `${list(inside)} ${inside.length > 1 ? "are" : "is"} here` : at ? (at - Date.now() < DAY ? `Starts in ${span(at - Date.now())}` : `Starts ${when(r.starts_at!)}`) : d.here ? "No one here right now" : "Open", at, tap: () => onOpen(r.id),
+        rank: inside.length ? (r.is_public ? 1 : 0) : at && at - Date.now() < DAY ? 3 : at ? 5 : 4, sort: inside.length ? -inside.length : at || -used };
+    }),
+    ...d.busy.filter((r) => !d.rooms.some((x) => x.id === r.id)).map((r) => ({ id: r.id, r, here: r.here, faces: [{ user_id: r.host, avatar: r.host_avatar ?? "dove", look: r.host_look }], host: r.host_name ?? "Someone", pub: true, line: `${n(r.here, "person", "people")} here now`, at: 0, tap: () => onFind(r), rank: 2, sort: -r.here })),
+  ].filter((x) => !kind || x.r.kind === kind).sort((a, b) => a.rank - b.rank || a.sort - b.sort);
+  const live = feed.filter((x) => x.here).length, SHOW = Math.max(4, Math.min(live, 6)), shown = all ? feed : feed.slice(0, SHOW);
+  const room = (x: (typeof feed)[number]) => (
+    <button key={x.id} className={`card fr${x.here ? " fr-on" : ""}`} onClick={x.tap}>
+      <span className="fr-main">
+        <small className="fr-kind"><E>{KIND_EM[x.r.kind]}</E> {x.host ?? KINDS[x.r.kind].label}{x.pub && " · Public"}</small>
+        <strong>{x.r.name}</strong>
+        <small className="fr-line"><i className="dot" style={{ background: x.here ? undefined : x.at ? "var(--c-orange)" : "var(--ink-3)" }} />{x.line}</small>
+        {x.here > 0 && <span className="fr-go">Join <ChevronRight size={16} /></span>}
+      </span>
+      <Cluster people={x.faces} total={x.here || x.faces.length} />
+    </button>
+  );
   const said: [string, string][] = [];
   if (mineToday) said.push(["🙏", `You prayed for ${n(mineToday, "request")}`]); else if (asks.length) said.push(["🙏", `${n(asks.length, "request")} to pray for`]);
   if (words) said.push(["💬", n(words, "message")]);
-  said.push(next && dayOf(later(next)) === today ? ["🕯️", `${next.name} at ${when(next.starts_at!)}`] : ["🏡", `${n(open.length, "room")} open`]);
+  if (!said.length) said.push(next && dayOf(later(next)) === today ? ["🕯️", `${next.name} at ${when(next.starts_at!)}`] : ["🏡", `${n(open.length, "room")} open`]);
   return (
     <>
       <header className="top">
@@ -108,7 +133,12 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
       {!open.length ? <h1 className="say">Welcome, {me.name}<span>. Create a</span> <E>🏡</E>room <span>or join one with a</span> <E>🔑</E>code<span>.</span></h1> : <h1 className="say">
         <span>Today: </span>{said.map(([em, text], i) => <Fragment key={em}>{i > 0 && <span>{i === said.length - 1 ? " and " : ", "}</span>}<E>{em}</E>{text}</Fragment>)}<span>.</span>
       </h1>}
+      {open.length + d.busy.length > 1 && <div className="picks" role="group" aria-label="Kind of room">
+        <button className={`chip${kind ? "" : " on"}`} aria-pressed={!kind} onClick={() => setKind(null)}>All</button>
+        {(["prayer", "study", "quiet"] as const).map((k) => <button key={k} className={`chip${kind === k ? " on" : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}><span className="em" aria-hidden>{KIND_EM[k]}</span>{KINDS[k].label}</button>)}
+      </div>}
       <div className="deck">
+        {shown.filter((x) => x.here).map(room)}
         {nudge ? (
           <section className="ask" aria-label="Reminder">
             <span className="ask-em em" aria-hidden>{nudge.kind === "pray" ? "🙏" : "📖"}</span>
@@ -123,22 +153,15 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
             <div className="ask-do"><button className="ask-yes" onClick={() => pray(asks[0])}>I prayed</button><button className="ask-no" onClick={() => go("prayer")}>See all</button></div>
           </section>
         )}
-        <section className={`card now${there.length ? " busy-now" : ""}`}>
-          {first ? <>
-            {empty ? <p><E>{KIND_EM[first.kind]}</E> {KINDS[first.kind].label}</p>
-              : <p><i className="dot" style={waits ? { background: "var(--c-orange)" } : undefined} />{waits ? `Starts in ${span(waits - Date.now())}` : `Open now · ${KINDS[first.kind].label}`}</p>}
-            <strong className="big">{first.name}</strong>
-            {there.length > 0 && <span className="faces">{there.slice(0, 5).map((p) => <Avatar key={p.user_id} p={p} size={48} />)}</span>}
-            {there.length > 0 ? <p>{list(there)} {there.length > 1 ? "are" : "is"} here</p>
-              : waits ? <p>{when(first.starts_at!)}</p> : empty && <p>{others.length > 0 && <>Shared with {list(others)}<br /></>}No one is here right now</p>}
-            <button className="ss-primary" onClick={() => onOpen(first.id)}><Headphones size={20} /> {empty ? "Go to the room" : "Join the room"}</button>
-          </> : <>
+        {shown.filter((x) => !x.here).map(room)}
+        {feed.length > SHOW && <button className="link fr-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer rooms" : `See all ${feed.length} rooms`}</button>}
+        {kind && !feed.length && <section className="card wide"><p className="none">No {KINDS[kind].label.toLowerCase()} rooms yet.</p></section>}
+        {!open.length && !kind && <section className="card now">
             <strong className="big">Your first room</strong>
             <p>Create one and share its code with people you know.</p>
             <button className="ss-primary" onClick={() => onCreate()}><PlusIcon size={20} /> Create a room</button>
             <button className="link" onClick={() => go("rooms")}>I have a code</button>
-          </>}
-        </section>
+        </section>}
         <button className="card flame-row" onClick={() => go("you")}>
           <span className="flame-ic"><Flame size={32} fill="currentColor" /></span>
           <span>{s.now ? <strong>{n(s.now, "day")}</strong> : <strong className="off">Start a streak</strong>}<small>{s.now ? "Praying for someone, in a row" : "Pray for one request today"}</small></span><ChevronRight size={20} />
@@ -151,8 +174,6 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
           <span className="flame-ic bell"><Bell size={32} fill="currentColor" /></span>
           <span><strong className="off">Remind friends</strong><small>To pray, or read a chapter</small></span><ChevronRight size={20} />
         </button>
-        {open.length > 0 && <Card title="Your rooms" icon="🏡" more={<button className="link" onClick={() => go("rooms")}>See all {open.length}</button>}>
-          <RoomRows d={d} rooms={[...open].sort((a, b) => Number(b === first) - Number(a === first)).slice(0, 3)} onOpen={onOpen} /></Card>}
       </div>
     </>
   );

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { myReminders, type Reminder } from "./remind";
 import { openReports } from "./reports";
-import { blocked, hereNow, myRooms, why, type Member, type Person, type Prayer, type Room } from "./rooms";
+import { blocked, hereNow, myRooms, publicRooms, why, type Member, type Person, type Prayer, type PublicRoom, type Room } from "./rooms";
 
 export type Kind = "prayed" | "asked" | "said";
 export type Event = { t: number; who: string | null; kind: Kind; room: string };
@@ -17,12 +17,12 @@ export const WHAT: Record<Kind, { label: string; did: string; color: string }> =
   said: { label: "Messages", did: "Wrote", color: "var(--c-sky)" },
 };
 export const DAY = 864e5;
-export type Lately = { rooms: Room[]; members: Member[]; /** people I share a private room with; those only in public rooms are not listed as friends */ friends: Set<string>; people: Record<string, Person>; prayers: Prayer[]; prayed: Set<number>; /** for me, not done yet */ reminders: Reminder[]; /** waiting to be read; null unless I look after Dwell */ reports: number | null; /** who is in each room right now; null if that can't be told */ here: Record<string, string[]> | null; events: Event[]; /** complete from here on */ since: number };
+export type Lately = { rooms: Room[]; members: Member[]; /** people I share a private room with; those only in public rooms are not listed as friends */ friends: Set<string>; people: Record<string, Person>; prayers: Prayer[]; prayed: Set<number>; /** for me, not done yet */ reminders: Reminder[]; /** waiting to be read; null unless I look after Dwell */ reports: number | null; /** who is in each room right now; null if that can't be told */ here: Record<string, string[]> | null; /** public rooms I'm not in that have people in them now */ busy: PublicRoom[]; events: Event[]; /** complete from here on */ since: number };
 const CAP = 1000; // the most rows one answer holds
 
 async function load(uid: string): Promise<Lately> {
   const s = supabase!, from = new Date(Date.now() - 56 * DAY).toISOString();
-  const [rooms, mem, ppl, req, mineRows, amen, msg, rem, reports, here] = await Promise.all([
+  const [rooms, mem, ppl, req, mineRows, amen, msg, rem, reports, here, busy] = await Promise.all([
     myRooms(),
     s.from("dw_room_members").select("room_id,user_id,role,joined_at").limit(CAP),
     s.from("dw_people").select("user_id,name,avatar,bio,look").limit(CAP),
@@ -33,6 +33,7 @@ async function load(uid: string): Promise<Lately> {
     myReminders().catch(() => []), // the rest of the page works without these
     openReports().catch(() => null),
     hereNow().catch(() => null),
+    busyRooms().catch(() => []),
   ]);
   for (const r of [mem, ppl, req, mineRows, amen, msg]) if (r.error) throw r.error;
   const no = blocked(), at = (x: { created_at: string }) => new Date(x.created_at).getTime();
@@ -48,10 +49,11 @@ async function load(uid: string): Promise<Lately> {
   return {
     rooms, members, friends: new Set(members.filter((m) => m.user_id !== uid && !open.has(m.room_id)).map((m) => m.user_id)), prayers, events, since: Math.max(Date.now() - 56 * DAY, ...cut),
     people: Object.fromEntries(((ppl.data ?? []) as Person[]).filter((p) => !no.has(p.user_id)).map((p) => [p.user_id, p])),
-    reports, here, reminders: rem.filter((r) => !no.has(r.from_user)),
+    reports, here, busy, reminders: rem.filter((r) => !no.has(r.from_user)),
     prayed: new Set(mine.map((p) => p.prayer_id)),
   };
 }
+const busyRooms = () => publicRooms(null, "").then((l) => { const no = blocked(); return l.filter((r) => r.here > 0 && !r.joined && !no.has(r.host)); });
 let last: { uid: string; d: Lately } | null = null; // shown at once when you come back from a room, then brought up to date
 export function useLately(uid: string) {
   const [d, set] = useState<Lately | null>(last?.uid === uid ? last.d : null);
@@ -63,7 +65,7 @@ export function useLately(uid: string) {
     document.addEventListener("visibilitychange", f); window.addEventListener("hashchange", f); // a tapped notification changes the address
     // people come and go: ask again while the page is showing
     let on = true;
-    const t = window.setInterval(() => { if (document.visibilityState === "visible") hereNow().catch(() => null).then((here) => { if (on) set((x) => x && { ...x, here }); }); }, 20000);
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") Promise.all([hereNow().catch(() => null), busyRooms().catch(() => null)]).then(([here, busy]) => { if (on) set((x) => x && { ...x, here, busy: busy ?? x.busy }); }); }, 20000);
     return () => { on = false; window.clearInterval(t); document.removeEventListener("visibilitychange", f); window.removeEventListener("hashchange", f); };
   }, [refresh]);
   return { d, err, refresh };
