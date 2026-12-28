@@ -124,7 +124,7 @@ const PATHS = new Map<Act, Path2D>();
  * back for someone walking towards you or away (otherwise they are seen from the side), and back for someone standing or
  * sitting facing away (sitting, (x, y) is then where they rest on the seat); or kneeling.
  */
-export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, stride = t / 460, sit = false, pose }: { face?: 1 | -1; act?: Act; t?: number; stride?: number; sit?: boolean; pose?: "kneel" | "front" | "back" }) {
+export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, stride = t / 460, sit = false, pose, plain = false }: { /** no badge beside the head */ plain?: boolean; face?: 1 | -1; act?: Act; t?: number; stride?: number; sit?: boolean; pose?: "kneel" | "front" | "back" }) {
   if (sit && act === "walk") act = "idle";
   const p = PEOPLE[l.c], a = art(`${l.c + 1}`), sheet = art(`${l.c + 1}-move`), behind = pose === "back" && sit ? art(`${l.c + 1}-back`) : null, kneel = pose === "kneel";
   const held = !(sit && pose === "back") && (act === "read" || act === "pray") ? art(`${l.c + 1}-hold`) : null;
@@ -161,6 +161,7 @@ export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y:
   const holds = sit && !bent ? null : held;
 
   const badge = () => {
+    if (plain) return;
     const b = BADGE[act]; if (!b || holds) return;
     let d = PATHS.get(act); if (!d) { d = new Path2D(b.d); PATHS.set(act, d); }
     ctx.save();

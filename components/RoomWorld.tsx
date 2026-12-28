@@ -20,7 +20,9 @@ const PACE = 50;
 /** messages between people in the room that aren't positions: asking someone nearby to talk, and the answer */
 export type Bus = { send: ((event: string, payload: Record<string, unknown>) => void) | null };
 
-export default function RoomWorld({ roomId, style, uid, people, messages, blockedSet, voice, inset, onSpot, onNear, bus, onBus }: {
+export default function RoomWorld({ roomId, style, uid, people, messages, blockedSet, voice, inset, onSpot, onNear, bus, onBus, solo }: {
+  /** just you, trying things out: nothing is sent, and the Bible and prayer corner make you read and pray */
+  solo?: boolean;
   roomId: string; style: Style; uid: string; people: Record<string, Person>; messages: Message[]; blockedSet: Set<string>;
   voice?: { present: Record<string, { mic: boolean; hand: boolean }>; talking: Set<string> } | null;
   /** the panel over the bottom of the room (a phone's bottom sheet): now, and at its middle height */
@@ -41,13 +43,12 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
   const keys = useRef(new Set<string>());
   const chan = useRef<RealtimeChannel | null>(null);
   const [spot, setSpot] = useState<{ kind: SpotKind; label: string } | null>(null);
-  const [count, setCount] = useState(1);
   const [emotes, setEmotes] = useState(false);
   /** an emote: wave and clap last a moment, the others until you walk */
   const emote = (act: Act) => { const b = me.current, now = performance.now(); b.act = act; b.actAt = now; b.actUntil = act === "wave" || act === "clap" ? now + 2600 : 0; setEmotes(false); };
   const peopleRef = useRef(people); peopleRef.current = people;
   const voiceRef = useRef(voice); voiceRef.current = voice;
-  const onSpotRef = useRef(onSpot); onSpotRef.current = onSpot;
+  const onSpotRef = useRef(onSpot); onSpotRef.current = solo ? (k) => emote(k === "passage" ? "read" : "pray") : onSpot;
   const onNearRef = useRef(onNear); onNearRef.current = onNear;
   const onBusRef = useRef(onBus); onBusRef.current = onBus;
 
@@ -70,7 +71,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
 
   // the live channel: where everyone is
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || solo) return;
     const s = supabase;
     let alive = true, last = "", lastAt = 0;
     const send = (force = false) => {
@@ -104,7 +105,6 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
         .on("presence", { event: "sync" }, () => {
           const here = new Set(Object.keys(c.presenceState()));
           for (const id of [...others.current.keys()]) if (!here.has(id)) others.current.delete(id);
-          setCount(Math.max(1, here.size));
         })
         .on("presence", { event: "join" }, () => window.setTimeout(() => send(true), 150))
         .subscribe((st) => {
@@ -118,7 +118,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
     const beat = window.setInterval(() => send(true), 4000);
     const tick = window.setInterval(() => send(), 100);
     return () => { alive = false; window.clearInterval(beat); window.clearInterval(tick); if (bus) bus.current.send = null; if (chan.current) s.removeChannel(chan.current); chan.current = null; others.current.clear(); };
-  }, [roomId, uid, map]);
+  }, [roomId, uid, map, solo]);
 
   // the camera: it follows you, or stays where you dragged it until you walk again. The zoom is yours to set
   // (pinch, the wheel, the + and - buttons); null means the comfortable default for this screen
@@ -295,7 +295,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
     const { seat, step } = tapped(map, wx, wy);
     const s = seat ? null : map.spots.find((p) => tx >= p.tx && tx < p.tx + p.w && ty >= p.ty && ty < p.ty + p.h);
     if (s) {
-      if (nearSpot(map, b.x, b.y)?.kind === s.kind) { onSpot(s.kind); return; }
+      if (nearSpot(map, b.x, b.y)?.kind === s.kind) { onSpotRef.current(s.kind); return; }
       const long = (p: [number, number][]) => p.reduce((n, q, i) => { const o = i ? p[i - 1] : from; return n + Math.hypot(q[0] - o[0], q[1] - o[1]); }, 0);
       const best = besideSpot(map, s).filter((t) => !map.seats[`${t[0]},${t[1]}`]).map((t) => path(map, from, t)).filter((p) => p.length).sort((p, q) => long(p) - long(q))[0];
       if (best) { b.route = best; b.goal = s.kind; }
@@ -315,20 +315,17 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
         <span ref={knobEl} />
       </div>
       <div className="rw-zoom" ref={ctlEl}>
-        <button onClick={() => setEmotes((o) => !o)} aria-label="Emotes" aria-expanded={emotes} className={emotes ? "on" : ""}><HandWaving size={18} /></button>
+        <button onClick={() => setEmotes((o) => !o)} aria-label="Emotes" aria-expanded={emotes} className={`round glass${emotes ? " on" : ""}`}><HandWaving size={20} /></button>
         {emotes && (
-          <div className="rw-emotes" role="menu">
+          <div className="rw-emotes glass" role="menu">
             {EMOTES.map((e, i) => <button key={e.act} role="menuitem" onClick={() => emote(e.act)}><kbd>{i + 1}</kbd>{e.label}</button>)}
           </div>
         )}
-        <button onClick={() => zoomBy(1)} aria-label="Zoom in"><PlusIcon size={18} /></button>
-        <button onClick={() => zoomBy(-1)} aria-label="Zoom out"><Minus size={18} /></button>
-      </div>
-      <div className="rw-hud">
-        <span className="rw-count"><i /> {count} here</span>
+        <button className="round glass" onClick={() => zoomBy(1)} aria-label="Zoom in"><PlusIcon size={18} /></button>
+        <button className="round glass" onClick={() => zoomBy(-1)} aria-label="Zoom out"><Minus size={18} /></button>
       </div>
       {spot && (
-        <button className="rw-prompt" onClick={() => onSpot(spot.kind)}>
+        <button className="rw-prompt glass" onClick={() => onSpotRef.current(spot.kind)}>
           <kbd>X</kbd> {spot.label}
         </button>
       )}

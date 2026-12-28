@@ -13,13 +13,14 @@ import chapel from "./rooms/chapel.json";
 import garden from "./rooms/garden.json";
 import house from "./rooms/house.json";
 import { drawPerson, facing, FOOT, STRIDE, SET_OFF, type Look, type Dir, type Act } from "./avatar";
+import { isNight } from "./light";
 
 export type Style = "chapel" | "garden" | "house";
 export type SpotKind = "passage" | "prayer";
-export const STYLES: Record<Style, { label: string; sub: string }> = {
-  chapel: { label: "Courtyard chapel", sub: "Pews, an altar and olive trees" },
-  garden: { label: "Prayer garden", sub: "A waterfall, bridges and benches" },
-  house: { label: "Living room", sub: "Sofas, a round table and coffee" },
+export const STYLES: Record<Style, { label: string; short: string; sub: string }> = {
+  chapel: { label: "Courtyard chapel", short: "Chapel", sub: "Pews, an altar and olive trees" },
+  garden: { label: "Prayer garden", short: "Garden", sub: "A waterfall, bridges and benches" },
+  house: { label: "Living room", short: "Living room", sub: "Sofas, a round table and coffee" },
 };
 /** a step of the walking grid, in room units (a character is about 50 units tall) */
 export const T = 8;
@@ -64,6 +65,32 @@ function pic(name: string): Pic | null {
     i.src = `/rooms/${name}.webp`;
   }
   return i.complete && i.naturalWidth ? i : null;
+}
+const GLOWS = new Map<string, HTMLCanvasElement>();
+/** a room as sixteen by sixteen soft spots of colour, by day or by lamplight */
+function glow(style: Style) {
+  const k = style + isNight(), was = GLOWS.get(k), p = was ? null : pic(`${style}-small`); if (was || !p) return was ?? null;
+  const c = document.createElement("canvas"); c.width = c.height = 16; const x = c.getContext("2d")!;
+  x.imageSmoothingQuality = "high"; x.filter = "blur(1px)"; x.drawImage(p, 0, 0, 16, 16); x.filter = "none";
+  x.globalCompositeOperation = "multiply"; if (isNight()) x.drawImage(nightMap(style), 0, 0, 16, 16);
+  x.fillStyle = "#e6cfc0"; x.fillRect(0, 0, 16, 16); GLOWS.set(k, c); return c;
+}
+/** whether a room's picture is here yet */
+export const ready = (style: Style) => !!pic(style);
+/** the lamps, candles and fires in each picture: across, down, and how far they shine, as parts of its size */
+const LAMPS: Record<Style, [number, number, number][]> = {
+  chapel: [[0.5, 0.13, 0.26], [0.86, 0.16, 0.2], [0.035, 0.26, 0.13], [0.965, 0.26, 0.13], [0.017, 0.6, 0.13], [0.983, 0.6, 0.13], [0.5, 0.45, 0.4]],
+  garden: [[0.81, 0.07, 0.18], [0.145, 0.74, 0.18], [0.53, 0.36, 0.15], [0.35, 0.44, 0.15], [0.505, 0.62, 0.16], [0.24, 0.12, 0.16], [0.5, 0.48, 0.36]],
+  house: [[0.515, 0.11, 0.24], [0.19, 0.09, 0.2], [0.86, 0.08, 0.2], [0.9, 0.17, 0.14], [0.95, 0.61, 0.18], [0.41, 0.83, 0.2], [0.48, 0.44, 0.38]],
+};
+const NIGHTS = new Map<Style, HTMLCanvasElement>();
+/** the room by lamplight, as a small picture to multiply the room by: dusk blue, warm round each lamp */
+function nightMap(style: Style) {
+  let c = NIGHTS.get(style); if (c) return c;
+  c = document.createElement("canvas"); c.width = c.height = 256; NIGHTS.set(style, c);
+  const x = c.getContext("2d")!; x.fillStyle = "#6e74a4"; x.fillRect(0, 0, 256, 256); x.globalCompositeOperation = "lighter";
+  for (const [a, b, r] of LAMPS[style]) { const g = x.createRadialGradient(a * 256, b * 256, 0, a * 256, b * 256, r * 256); g.addColorStop(0, "rgba(190,120,48,.9)"); g.addColorStop(0.45, "rgba(150,86,34,.42)"); g.addColorStop(1, "rgba(120,60,20,0)"); x.fillStyle = g; x.fillRect(0, 0, 256, 256); }
+  return c;
 }
 /** a small picture of a room, for choosing one */
 export const preview = (style: Style) => `/rooms/${style}-small.webp`;
@@ -164,6 +191,8 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = m.outside;
   ctx.fillRect(0, 0, cw, ch);
+  // past the room's edges: its own colours, out of focus, so its light carries to the edge of the screen
+  if (cx < 0 || cy < 0 || cy + ch / zoom > H) { const g = glow(m.style); if (g) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; ctx.drawImage(g, 1, 1, 14, 14, 0, 0, cw, ch); } }
   ctx.setTransform(zoom * dpr, 0, 0, zoom * dpr, -Math.round(cx * zoom) * dpr, -Math.round(cy * zoom) * dpr);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   const back = pic(m.style), front = pic(`${m.style}-furniture`), k = m.px;
@@ -177,7 +206,7 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
     const step = stride(b), away = s ? s.dir === 1 : b.dir === 1 && (b.moving || act === "idle");
     const figure = (c: C2) => {
       if (!s || s.kneel) { c.fillStyle = "rgba(60,30,14,.24)"; c.beginPath(); c.ellipse(x, y + 0.5, 11, 2.6, 0, 0, Math.PI * 2); c.fill(); }
-      drawPerson(c, b.look, x, y + 1, { face: facing(b.id, s ? s.dir : b.dir), act, t, stride: step, sit: !!s, pose: away ? "back" : s?.kneel ? "kneel" : b.moving && b.dir === 0 ? "front" : undefined });
+      drawPerson(c, b.look, x, y + 1, { plain: !b.name, face: facing(b.id, s ? s.dir : b.dir), act, t, stride: step, sit: !!s, pose: away ? "back" : s?.kneel ? "kneel" : b.moving && b.dir === 0 ? "front" : undefined });
     };
     const x0 = Math.floor((x - 32) * k), x1 = Math.ceil((x + 32) * k), y0 = Math.floor((y - FOOT - 14) * k), y1 = Math.ceil((y + 5) * k), line = z * k;
     const hides = m.things.filter((o, i) => (i === s?.over || floorLine(o.line, x * k) > line) && o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);
@@ -195,17 +224,20 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(sheet, 0, 0, w, h, left, top, w, h); ctx.setTransform(on);
   }
 
+  if (isNight()) { ctx.globalCompositeOperation = "multiply"; ctx.drawImage(nightMap(m.style), 0, 0, W, H); ctx.globalCompositeOperation = "source-over"; }
+
   // names and words, sharp, in screen space
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const toScreen = (x: number, y: number) => [(x - cx) * zoom, (y - cy) * zoom];
   ctx.textBaseline = "middle"; ctx.textAlign = "center";
   for (const { b, s, x, y } of spot) {
+    if (!b.name) continue;
     const [sx, sy] = toScreen(x, y - tall(s) - 3);
-    ctx.font = "600 11px Geist Variable, system-ui, sans-serif";
+    ctx.font = "600 12px Figtree Variable, system-ui, sans-serif";
     const name = b.name.length > 16 ? b.name.slice(0, 15) + "…" : b.name;
     const tw = ctx.measureText(name).width + 22;
-    ctx.fillStyle = "rgba(24,20,22,.78)"; roundRect(ctx, sx - tw / 2, sy - 9, tw, 18, 9); ctx.fill();
-    ctx.fillStyle = b.me ? "#4FB8EA" : "#34d399"; ctx.beginPath(); ctx.arc(sx - tw / 2 + 9, sy, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(42,25,22,.82)"; roundRect(ctx, sx - tw / 2, sy - 10, tw, 20, 10); ctx.fill();
+    ctx.fillStyle = b.me ? "#FFC65C" : "#34d399"; ctx.beginPath(); ctx.arc(sx - tw / 2 + 9, sy, 3, 0, Math.PI * 2); ctx.fill();
     if (b.voice) {
       // in voice: a ring around the dot while talking, a grey dot while muted, a raised hand above the name
       if (b.voice.talking) { ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(sx - tw / 2 + 9, sy, 6 + Math.sin(t / 90) * 1, 0, Math.PI * 2); ctx.stroke(); }
@@ -217,13 +249,13 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
     }
     ctx.fillStyle = "#fff"; ctx.fillText(name, sx + 5, sy + 0.5);
     if (b.say && b.say.until > t) {
-      ctx.font = "500 12px Geist Variable, system-ui, sans-serif";
-      const lines = wrap(ctx, b.say.text, 160).slice(0, 3);
-      const bw = Math.min(180, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 18), bh = lines.length * 16 + 10;
+      ctx.font = "500 14px Figtree Variable, system-ui, sans-serif";
+      const lines = wrap(ctx, b.say.text, 184).slice(0, 3);
+      const bw = Math.min(208, Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24), bh = lines.length * 20 + 12;
       const by = sy - 14 - bh;
-      ctx.fillStyle = "#fff"; roundRect(ctx, sx - bw / 2, by, bw, bh, 10); ctx.fill();
+      ctx.fillStyle = "#fff"; roundRect(ctx, sx - bw / 2, by, bw, bh, 12); ctx.fill();
       ctx.beginPath(); ctx.moveTo(sx - 5, by + bh - 1); ctx.lineTo(sx + 5, by + bh - 1); ctx.lineTo(sx, by + bh + 5); ctx.fill();
-      ctx.fillStyle = "#151515"; lines.forEach((l, i) => ctx.fillText(l, sx, by + 13 + i * 16));
+      ctx.fillStyle = "#2A1916"; lines.forEach((l, i) => ctx.fillText(l, sx, by + 16 + i * 20));
     }
   }
   return { cx, cy, vw, vh };

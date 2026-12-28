@@ -23,7 +23,7 @@ function Stage({ look, dir, anim, scale }: { look: Look; dir: Dir; anim: Act | "
     const x = c.getContext("2d")!; let raf = 0;
     const loop = (now: number) => {
       x.setTransform(s, 0, 0, s, 0, 0); x.clearRect(0, 0, FW, FH);
-      x.fillStyle = "rgba(0,0,0,.16)"; x.beginPath(); x.ellipse(FW / 2, FH - 3, 11, 1.8, 0, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "rgba(60,26,12,.28)"; x.beginPath(); x.ellipse(FW / 2, FH - 3, 11, 1.8, 0, 0, Math.PI * 2); x.fill();
       drawPerson(x, look, FW / 2, FH - 3, { face: dir === 2 ? -1 : 1, act: anim === "sit" ? "idle" : anim, t: still ? 0 : now - start + 1, sit: anim === "sit", pose: dir === 0 ? "front" : dir === 1 ? "back" : undefined });
       raf = requestAnimationFrame(loop);
     };
@@ -39,17 +39,15 @@ export default function AvatarMaker({ look, onChange, name }: { look: Look; onCh
   // the ways each can be seen from, turning to the right
   const ways: Dir[] = anim === "walk" ? [0, 3, 1, 2] : anim === "idle" ? [0, 1] : [3, 2], dir = ways[((turn % ways.length) + ways.length) % ways.length];
   const [play, setPlay] = useState(false);
-  const [wide, setWide] = useState(false);
-  useEffect(() => { const m = window.matchMedia("(min-width: 720px)"); const f = () => setWide(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
 
   return (
     <div className="am">
       <div className="am-stage">
-        <button className="am-turn l" onClick={() => setTurn(turn - 1)} aria-label="Turn left"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
-        <Stage look={look} dir={dir} anim={anim} scale={wide ? 5 : 4} />
-        <button className="am-turn r" onClick={() => setTurn(turn + 1)} aria-label="Turn right"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+        <button className="am-turn round glass l" onClick={() => setTurn(turn - 1)} aria-label="Turn left"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
+        <Stage look={look} dir={dir} anim={anim} scale={5} />
+        <button className="am-turn round glass r" onClick={() => setTurn(turn + 1)} aria-label="Turn right"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></button>
         <div className="am-tools">
-          <button className="go" onClick={() => setPlay(true)}>Try it</button>
+          <button className="glass" onClick={() => setPlay(true)}>Try it in a room</button>
         </div>
       </div>
       <div className="am-anims" role="radiogroup" aria-label="Animation">

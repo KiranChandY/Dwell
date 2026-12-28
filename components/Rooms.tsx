@@ -14,6 +14,7 @@ import {
 } from "./icons";
 import { SignIn } from "./SignIn";
 import { Logo } from "./Logo";
+import LivingRoom from "./LivingRoom";
 import AvatarMaker from "./AvatarMaker";
 import RoomWorld, { type Bus } from "./RoomWorld";
 import VoiceBar from "./VoiceBar";
@@ -79,8 +80,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   }, [onClose]);
   return createPortal(
     <div className="ss-wrap" onClick={onClose}>
-      <div className="ss rm-sheet" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
-        <div className="ss-head"><strong>{title}</strong><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button></div>
+      <div className="ss glass-2" role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <div className="ss-head"><strong>{title}</strong><button className="round inner" onClick={onClose} aria-label="Close"><X size={20} /></button></div>
         {children}
       </div>
     </div>,
@@ -146,69 +147,71 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
       onBack={() => openRoom(null)} onFollow={openAtlas} onReturn={() => {}} onDismiss={() => openRoom(null)} />;
   }
 
-  let body: ReactNode;
-  if (!ready) body = <div className="rm-empty"><span className="rm-dot-pulse" /></div>;
-  else if (!signedIn) body = (
+  if (ready && signedIn && me) return (
     <>
-      <Intro />
-      <section className="dw-card">
-        <h5>Sign in to join or create a room</h5>
-        <SignIn />
-      </section>
-      <Promises />
-    </>
-  );
-  else if (!me) body = (
-    <>
-      <section className="rm-setup dw-first">
-        <strong>Make your character</strong>
-        <p>Choose a name and a character. People in your rooms see them when you walk in. You can change them any time.</p>
-      </section>
-      <ProfileForm me={null} done={() => {}} />
-    </>
-  );
-  // "Create a room" from a shortcut opens the room maker once you are signed in and have a character
-  else body = <Lobby me={me} onOpen={openRoom} onJoin={setJoinCode} create={intent === "create"} onCreateShown={clearIntent} />;
-
-  return (
-    <>
-      <div className="pf-page rm-page dw-home" aria-label="Dwell">
-        <main className="pf-screen">
-          <header className="dw-top">
-            <Logo />
-            {signedIn && <button className="icon-btn" onClick={onSettings} aria-label="Settings">{me ? <Avatar p={me} size={34} /> : <MoreHorizontal size={18} />}</button>}
-          </header>
-          {body}
-        </main>
-      </div>
-      {joinCode && signedIn && me && (
+      <Lobby me={me} onOpen={openRoom} onJoin={setJoinCode} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />
+      {joinCode && (
         <JoinSheet code={joinCode} onClose={() => { setJoinCode(null); clearCode(); }} onIn={(id) => { setJoinCode(null); clearCode(); openRoom(id); }} />
       )}
     </>
   );
+  // "Create a room" from a shortcut opens the room maker once you are signed in and have a character
+  return (
+    <Home style="chapel" top={ready && signedIn && <button className="round glass" onClick={onSettings} aria-label="Settings"><MoreHorizontal size={20} /></button>}>
+      {!ready ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : !signedIn ? (
+        <>
+          <section className="hero">
+            <div className="hero-words">
+              <h1>Pray and read the Bible together</h1>
+              <p>Walk into a small, invite-only room as your own character. Share prayer requests, read a passage verse by verse, and talk.</p>
+            </div>
+            <div className="panel glass-2">
+              <h2>Come in</h2>
+              <SignIn />
+            </div>
+          </section>
+          <Promises />
+        </>
+      ) : (
+        <section className="hero hero-make">
+          <div className="hero-words">
+            <h1>Make your character</h1>
+            <p>This is who people see when you walk in. You can change it any time.</p>
+          </div>
+          <div className="panel glass-2"><ProfileForm me={null} done={() => {}} /></div>
+        </section>
+      )}
+    </Home>
+  );
 }
 
-function Intro() {
+/** the home screen's frame: a living room across the whole width, the header over it, and the rest of the page in its light */
+function Home({ style, me, top, children }: { style: Style; me?: Person | null; top?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rm-intro dw-intro">
-      <h1>Pray and read the Bible together</h1>
-      <p>Make a small room for prayer, Bible study or quiet time. Walk in as your character, share prayer requests, read a passage verse by verse, and talk by voice. Rooms are invite-only.</p>
-    </section>
+    <div className="home" data-place={style} aria-label="Dwell">
+      <LivingRoom style={style} me={cleanLook(me?.look)} />
+      <header className="home-top"><span className="glass home-logo"><Logo /></span>{top}</header>
+      <main className="home-main">{children}</main>
+    </div>
   );
 }
 
 function Promises() {
   return (
-    <ul className="dw-promise">
-      <li><HandsPraying size={20} /><span><strong>Pray for each other</strong><small>Share a request, and see when someone has prayed for you.</small></span></li>
-      <li><BookOpenText size={20} /><span><strong>Read together</strong><small>The host leads, and the passage changes on every screen.</small></span></li>
-      <li><LockIcon size={20} /><span><strong>Safe by design</strong><small>Invite-only, no private messages, and no links, phone numbers or money requests.</small></span></li>
+    <ul className="promise">
+      <li><HandsPraying size={32} /><strong>Pray for each other</strong><span>Share a request, and see when someone has prayed for you.</span></li>
+      <li><BookOpenText size={32} /><strong>Read together</strong><span>The host leads, and the passage changes on every screen.</span></li>
+      <li><LockIcon size={32} /><strong>Safe by design</strong><span>Invite-only, no private messages, and no links, phone numbers or money requests.</span></li>
     </ul>
   );
 }
 
 /* ───────────── your rooms, create, join ───────────── */
-function Lobby({ onOpen, onJoin, create, onCreateShown }: { me: Person; onOpen: (id: string) => void; onJoin: (code: string) => void; create?: boolean; onCreateShown?: () => void }) {
+const starts = (r: Room) => (r.starts_at && new Date(r.starts_at) > new Date() ? new Date(r.starts_at).getTime() : 0);
+const greeting = () => { const h = new Date().getHours(); return h < 5 ? "Good evening" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
+const styleOf = (r?: Room | null) => (r?.style && r.style in STYLES ? r.style : "chapel") as Style;
+
+function Lobby({ me, onOpen, onJoin, onSettings, create, onCreateShown }: { me: Person; onOpen: (id: string) => void; onJoin: (code: string) => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void }) {
   const [rooms, setRooms] = useState<Room[] | null>(null);
   const [creating, setCreating] = useState(!!create);
   useEffect(() => { if (create) { setCreating(true); onCreateShown?.(); } }, [create]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -218,39 +221,56 @@ function Lobby({ onOpen, onJoin, create, onCreateShown }: { me: Person; onOpen: 
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
   const active = (rooms ?? []).filter((r) => !r.ended);
   const past = (rooms ?? []).filter((r) => r.ended);
+  // the room to walk into first: the next one starting within a day, or the first of yours. Its picture is the page's
+  const soon = active.filter((r) => starts(r) && starts(r) - Date.now() < 864e5).sort((a, b) => starts(a) - starts(b))[0];
+  const first = soon ?? active[0];
+  const rest = active.filter((r) => r !== first);
+  const make = (cls: string) => <button className={cls} onClick={() => setCreating(true)}><PlusIcon size={20} /> Create a room</button>;
   return (
-    <>
-      <div className="rm-cta">
-        <button className="ss-primary" onClick={() => setCreating(true)}><PlusIcon size={18} /> Create a room</button>
-        <form className="rm-code" onSubmit={(e) => { e.preventDefault(); if (clean.length === 8) onJoin(clean); }}>
-          <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Have a code? ABCD2345" maxLength={12} aria-label="Room code" autoCapitalize="characters" spellCheck={false} />
-          <button type="submit" disabled={clean.length !== 8}>Join</button>
-        </form>
-      </div>
+    <Home style={styleOf(first)} me={me} top={<button className="round glass home-me" onClick={onSettings} aria-label="Settings"><Avatar p={me} size={48} /></button>}>
+      <section className="hero">
+        <div className="hero-words">
+          <h1>{greeting()}, {me.name}</h1>
+          {rooms !== null && !first && <p>You have no rooms yet. Create one and share its code with friends, family or your small group.</p>}
+        </div>
+        <div className="hero-side">
+          {rooms === null ? <div className="panel glass-2 rm-empty"><span className="rm-dot-pulse" /></div> : first && (
+            <div className="panel glass-2 first-room">
+              <RoomFacts r={first} />
+              <h2>{first.name}</h2>
+              <button className="ss-primary" onClick={() => onOpen(first.id)}><DoorOpen size={20} /> Walk in</button>
+            </div>
+          )}
+          {rooms !== null && <div className="panel glass start">
+            {make(first ? "ss-secondary" : "ss-primary")}
+            <form className="rm-code" onSubmit={(e) => { e.preventDefault(); if (clean.length === 8) onJoin(clean); }}>
+              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="Have a code?" maxLength={12} aria-label="Room code" autoCapitalize="characters" spellCheck={false} />
+              <button type="submit" disabled={clean.length !== 8}>Join</button>
+            </form>
+          </div>}
+          {err && <p className="rm-err panel glass-2">{err}</p>}
+        </div>
+      </section>
 
-      <h5>Your rooms</h5>
-      {rooms === null ? <div className="rm-empty"><span className="rm-dot-pulse" /></div>
-        : active.length === 0 ? <p className="rm-muted">No rooms yet. Create one and share its code with friends, family or your small group.</p>
-        : <div className="rm-list">{active.map((r) => <RoomRow key={r.id} r={r} onOpen={onOpen} />)}</div>}
-      {past.length > 0 && <><h5>Ended</h5><div className="rm-list">{past.slice(0, 10).map((r) => <RoomRow key={r.id} r={r} onOpen={onOpen} />)}</div></>}
-      {err && <p className="rm-err">{err}</p>}
-
-      <p className="ss-note rm-foot">Prayer requests are seen only by the people in the room and disappear after 30 days. Report anything that worries you; the host can remove people.</p>
+      {rest.length > 0 && <section className="shelf"><h2>Your other rooms</h2><div className="room-cards">{rest.map((r) => (
+        <button key={r.id} className="room-card" onClick={() => onOpen(r.id)}>
+          <img src={preview(styleOf(r))} alt="" loading="lazy" />
+          <span className="glass"><strong>{r.name}</strong><RoomFacts r={r} /></span>
+        </button>
+      ))}</div></section>}
+      {past.length > 0 && <section className="shelf"><h3>Ended</h3><div className="rm-list">{past.slice(0, 10).map((r) => (
+        <button key={r.id} className="rm-row" onClick={() => onOpen(r.id)}><span><strong>{r.name}</strong><RoomFacts r={r} /></span><ChevronRight size={20} /></button>
+      ))}</div></section>}
+      <p className="ss-note home-foot">Prayer requests are seen only by the people in the room and disappear after 30 days. Report anything that worries you; the host can remove people.</p>
       {creating && <CreateSheet onClose={() => setCreating(false)} onMade={(r) => { setCreating(false); onOpen(r.id); }} />}
-    </>
+    </Home>
   );
 }
 
-function RoomRow({ r, onOpen }: { r: Room; onOpen: (id: string) => void }) {
+/** what a room is for, and when it starts, on one small line */
+function RoomFacts({ r }: { r: Room }) {
   const I = KIND_ICON[r.kind];
-  const later = r.starts_at && new Date(r.starts_at) > new Date();
-  return (
-    <button className={`rm-row${r.ended ? " ended" : ""}`} onClick={() => onOpen(r.id)}>
-      <span className={`rm-kind k-${r.kind}`}><I size={18} /></span>
-      <span><strong>{r.name}</strong><small>{KINDS[r.kind].label}{later ? ` · ${when(r.starts_at!)}` : ""}{r.ended ? " · Ended" : ""}{r.locked && !r.ended ? " · Locked" : ""}</small></span>
-      <ChevronRight size={18} />
-    </button>
-  );
+  return <small className="facts"><I size={20} /> {KINDS[r.kind].label}{starts(r) ? ` · ${when(r.starts_at!)}` : ""}{r.locked && !r.ended ? " · Locked" : ""}</small>;
 }
 
 function CreateSheet({ onClose, onMade }: { onClose: () => void; onMade: (r: Room) => void }) {
@@ -316,8 +336,8 @@ function InviteBox({ code, name }: { code: string; name: string }) {
       <strong className="rm-code-big">{code.slice(0, 4)} {code.slice(4)}</strong>
       <p className="ss-note">Only people with this code or link can join. Share it with people you know.</p>
       <div className="ss-actions">
-        <button className="ss-secondary" onClick={copy}>{copied ? <><Check size={16} /> Copied</> : <><LinkIcon size={16} /> Copy link</>}</button>
-        <button className="ss-secondary" onClick={share}><Share2 size={16} /> Share</button>
+        <button className="ss-secondary" onClick={copy}>{copied ? <><Check size={20} /> Copied</> : <><LinkIcon size={20} /> Copy link</>}</button>
+        <button className="ss-secondary" onClick={share}><Share2 size={20} /> Share</button>
       </div>
     </div>
   );
@@ -346,11 +366,11 @@ function JoinSheet({ code, onClose, onIn }: { code: string; onClose: () => void;
               <span className={`rm-kind big k-${p.kind}`}><I size={24} /></span>
               <strong>{p.name}</strong>
               <small>{KINDS[p.kind].label} · hosted by {p.host_name ?? "someone"} · {p.members} {p.members === 1 ? "person" : "people"}</small>
-              {p.starts_at && new Date(p.starts_at) > new Date() && <small><CalendarBlank size={13} /> Starts {when(p.starts_at)}</small>}
+              {p.starts_at && new Date(p.starts_at) > new Date() && <small><CalendarBlank size={16} /> Starts {when(p.starts_at)}</small>}
             </div>
             {p.ended ? <p className="rm-muted">This room has ended.</p>
               : p.locked && !p.joined ? <p className="rm-muted">The host has locked this room. No one new can join right now.</p>
-              : <p className="ss-note">People in the room will see your name, symbol and short line.</p>}
+              : <p className="ss-note">People in the room will see your name, character and short line.</p>}
             {err && <p className="rm-err" role="alert">{err}</p>}
             <button className="ss-primary" disabled={busy || p.ended || (p.locked && !p.joined)} onClick={join}>{p.joined ? "Open the room" : busy ? "Joining…" : "Join"}</button>
           </>
@@ -483,8 +503,8 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
 
   if (R.gone) {
     return hidden ? null : (
-      <div className="pf-page rm-page"><main className="pf-screen">
-        <header className="pf-sub-head"><button className="icon-btn" onClick={onBack} aria-label="Back"><ChevronLeft size={18} /></button><strong>Room</strong></header>
+      <div className="home"><main className="home-main gone">
+        <header className="ss-head"><button className="round inner" onClick={onBack} aria-label="Back"><ChevronLeft size={20} /></button><strong>Room</strong></header>
         <p className="rm-muted">You are no longer in this room.</p>
       </main></div>
     );
@@ -495,7 +515,7 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
         <button className="rm-pill-main" onClick={onReturn}>
           <span className="rm-live" /><span><strong>Back to {room.name}</strong>{V.status === "on" ? <small>In voice{V.meta.mic ? "" : ", muted"}</small> : room.passage && room.kind !== "prayer" && <small>{label(room.passage)}</small>}</span>
         </button>
-        <button className="rm-pill-x" onClick={onDismiss} aria-label="Stop following this room"><X size={14} /></button>
+        <button className="rm-pill-x" onClick={onDismiss} aria-label="Stop following this room"><X size={16} /></button>
       </div>
     ) : null;
   }
@@ -506,7 +526,7 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
   const name = (u: string | null) => (u ? R.people[u]?.name ?? "Someone" : "Anonymous");
 
   return (
-    <div className={`rm-room rm-full${panel ? " panel-open" : ""}`} aria-label={room.name}>
+    <div className={`rm-room${panel ? " panel-open" : ""}`} aria-label={room.name}>
       <div className="rm-stage">
         <RoomWorld roomId={room.id} style={(room.style ?? "chapel") as Style} uid={uid} people={R.people} messages={R.messages} blockedSet={blockedSet}
           voice={V.status === "on" ? { present: V.present, talking: V.talking } : null}
@@ -515,50 +535,50 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
 
       {/* over the room, top: back, the room's name (tap for people), invite and the menu */}
       <header className="rm-hud-top">
-        <button className="rm-glass round" onClick={onBack} aria-label="Back"><ChevronLeft size={20} /></button>
-        <button className="rm-glass rm-hud-title" onClick={() => setPeopleOpen(true)} aria-label={`${room.name}: people`}>
+        <button className="round glass" onClick={onBack} aria-label="Back"><ChevronLeft size={20} /></button>
+        <button className="glass rm-hud-title" onClick={() => setPeopleOpen(true)} aria-label={`${room.name}: people`}>
           <strong>{room.name}</strong>
-          <small><I size={12} /> {KINDS[room.kind].label}<span className="rm-hud-sep" /><i className="rm-hud-live" /> {Math.max(1, here)} here{room.locked ? <><span className="rm-hud-sep" /><LockIcon size={11} /></> : null}</small>
+          <small><I size={16} /> {KINDS[room.kind].label}<span className="rm-hud-sep" /><i className="rm-hud-live" /> {Math.max(1, here)} here{room.locked ? <><span className="rm-hud-sep" /><LockIcon size={16} /></> : null}</small>
         </button>
         <span className="rm-hud-gap" />
-        <button className="rm-glass round" onClick={() => setInvite(true)} aria-label="Invite"><PlusIcon size={20} /></button>
-        <button className="rm-glass round" onClick={() => setMenu(true)} aria-label="Room menu"><MoreHorizontal size={20} /></button>
+        <button className="round glass" onClick={() => setInvite(true)} aria-label="Invite"><PlusIcon size={20} /></button>
+        <button className="round glass" onClick={() => setMenu(true)} aria-label="Room menu"><MoreHorizontal size={20} /></button>
       </header>
       <div className="rm-hud-notes">
         {ask ? (
-          <div className="rm-glass rm-meet" role="alertdialog" aria-label={`${name(ask.from)} wants to talk`}>
-            <span className="rm-meet-faces"><span><Avatar p={R.people[ask.from]} size={36} /></span></span>
+          <div className="glass rm-meet" role="alertdialog" aria-label={`${name(ask.from)} wants to talk`}>
+            <span className="rm-meet-faces"><span><Avatar p={R.people[ask.from]} size={40} /></span></span>
             <span><strong>{name(ask.from)} wants to talk</strong><small>Only the people talking hear each other</small></span>
-            <button className="rm-meet-btn icon" onClick={() => answer(false)} aria-label="Not now"><X size={15} /></button>
-            <button className="rm-meet-btn go" onClick={() => answer(true)}><Mic size={15} /> Talk</button>
+            <button className="rm-meet-btn icon" onClick={() => answer(false)} aria-label="Not now"><X size={20} /></button>
+            <button className="rm-meet-btn go" onClick={() => answer(true)}><Mic size={20} /> Talk</button>
           </div>
         ) : asking ? (
-          <div className="rm-glass rm-meet">
-            <span className="rm-meet-faces"><span><Avatar p={R.people[asking.to]} size={36} /></span></span>
+          <div className="glass rm-meet">
+            <span className="rm-meet-faces"><span><Avatar p={R.people[asking.to]} size={40} /></span></span>
             <span><strong>Asking {name(asking.to)}…</strong><small>They can say yes or not now</small></span>
             <button className="rm-meet-btn" onClick={cancelAsk}>Cancel</button>
           </div>
         ) : inNear ? (
-          <div className="rm-glass rm-meet">
+          <div className="glass rm-meet">
             <span className="rm-meet-faces">{(partners.length ? partners : []).slice(0, 3).map((u) => <span key={u} className={V.talking.has(u) ? "talking" : ""}><Avatar p={R.people[u]} size={30} /></span>)}</span>
             <span><strong>{partners.length ? `Talking with ${partners.map(name).join(", ")}` : "Connecting…"}</strong><small>{V.meta.mic ? "Only you can hear each other" : "You’re muted"}</small></span>
-            <button className="rm-meet-btn" onClick={() => { V.leave(); }}><PhoneX size={15} /> End</button>
+            <button className="rm-meet-btn" onClick={() => { V.leave(); }}><PhoneX size={20} /> End</button>
           </div>
         ) : nearby ? (
-          <div className="rm-glass rm-meet">
-            <span className="rm-meet-faces"><span><Avatar p={R.people[nearby]} size={36} /></span></span>
+          <div className="glass rm-meet">
+            <span className="rm-meet-faces"><span><Avatar p={R.people[nearby]} size={40} /></span></span>
             <span><strong>{name(nearby)} is nearby</strong><small>Ask to talk with them</small></span>
-            <button className="rm-meet-btn icon" onClick={() => setSkip((x) => new Set(x).add(nearby))} aria-label="Not now"><X size={15} /></button>
-            <button className="rm-meet-btn go" onClick={() => startAsk(nearby)}><Mic size={15} /> Ask</button>
+            <button className="rm-meet-btn icon" onClick={() => setSkip((x) => new Set(x).add(nearby))} aria-label="Not now"><X size={20} /></button>
+            <button className="rm-meet-btn go" onClick={() => startAsk(nearby)}><Mic size={20} /> Ask</button>
           </div>
-        ) : !panel && room.ended ? <span className="rm-glass rm-note">This room has ended</span>
-          : !panel && room.passage && room.kind !== "prayer" ? <button className="rm-glass rm-note" onClick={() => openTab("passage")}><BookOpenText size={14} /> {isHost ? "You’re leading" : "Reading"} <strong>{label(room.passage)}</strong></button>
+        ) : !panel && room.ended ? <span className="glass rm-note">This room has ended</span>
+          : !panel && room.passage && room.kind !== "prayer" ? <button className="glass rm-note" onClick={() => openTab("passage")}><BookOpenText size={16} /> {isHost ? "You’re leading" : "Reading"} <strong>{label(room.passage)}</strong></button>
           : null}
       </div>
 
       {/* over the room, bottom: the dock */}
       {!(panel && narrow) && (
-        <nav className="rm-dock" ref={dock} aria-label="Room">
+        <nav className="rm-dock glass" ref={dock} aria-label="Room">
           {V.status === "on" && (
             <button className={`rm-dock-btn mic${V.meta.mic ? " live" : " off"}`} onClick={() => V.setMic(!V.meta.mic)}
               disabled={!!myRow?.muted} aria-pressed={!V.meta.mic} aria-label={V.meta.mic ? "Mute" : "Unmute"}>
@@ -575,19 +595,19 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
       )}
 
       {panel && (
-        <RoomSheet snap={snap} setSnap={setSnap} onInset={onInset} onClose={() => { setPanel(false); setSnap("mid"); }} top={
+        <RoomSheet tab={tab} snap={snap} setSnap={setSnap} onInset={onInset} onClose={() => { setPanel(false); setSnap("mid"); }} top={
           <div className="rm-panel-head">
             <div className="rm-panel-tabs" role="tablist">
-              {!room.ended && <button role="tab" aria-selected={tab === "voice"} className={tab === "voice" ? "on" : ""} onClick={() => setTab("voice")}><Mic size={16} /> Voice</button>}
-              <button role="tab" aria-selected={tab === "passage"} className={tab === "passage" ? "on" : ""} onClick={() => setTab("passage")}><BookOpenText size={16} /> Passage</button>
-              <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "on" : ""} onClick={() => setTab("chat")}><ChatText size={16} /> Chat</button>
-              <button role="tab" aria-selected={tab === "prayer"} className={tab === "prayer" ? "on" : ""} onClick={() => setTab("prayer")}><HandsPraying size={16} /> Prayer</button>
+              {!room.ended && <button role="tab" aria-selected={tab === "voice"} className={tab === "voice" ? "on" : ""} onClick={() => setTab("voice")}><Mic size={20} /> Voice</button>}
+              <button role="tab" aria-selected={tab === "passage"} className={tab === "passage" ? "on" : ""} onClick={() => setTab("passage")}><BookOpenText size={20} /> Passage</button>
+              <button role="tab" aria-selected={tab === "chat"} className={tab === "chat" ? "on" : ""} onClick={() => setTab("chat")}><ChatText size={20} /> Chat</button>
+              <button role="tab" aria-selected={tab === "prayer"} className={tab === "prayer" ? "on" : ""} onClick={() => setTab("prayer")}><HandsPraying size={20} /> Prayer</button>
             </div>
-            <button className="rm-panel-x" onClick={() => { setPanel(false); setSnap("mid"); }} aria-label="Close the panel and show the whole room"><X size={18} /></button>
+            <button className="rm-panel-x round" onClick={() => { setPanel(false); setSnap("mid"); }} aria-label="Close the panel and show the whole room"><X size={20} /></button>
           </div>
         }>
           {room.ended && <p className="rm-banner">This room has ended. You can still read what was shared.</p>}
-          {!room.ended && room.starts_at && new Date(room.starts_at) > new Date() && <p className="rm-banner"><CalendarBlank size={14} /> Starts {when(room.starts_at)}. You can share requests now.</p>}
+          {!room.ended && room.starts_at && new Date(room.starts_at) > new Date() && <p className="rm-banner"><CalendarBlank size={16} /> Starts {when(room.starts_at)}. You can share requests now.</p>}
           {myRow?.muted && <p className="rm-banner warn">The host has muted you. You can still read and pray.</p>}
           {tab === "voice"
             ? (!room.ended && <VoiceBar v={V} uid={uid} isHost={isHost} people={R.people} forceListen={!!myRow?.muted} />)
@@ -605,10 +625,10 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
       {menu && (
         <Sheet title={room.name} onClose={() => setMenu(false)}>
           <div className="rm-menu">
-            <button className="pf-row" onClick={() => { setMenu(false); setPeopleOpen(true); }}><Users size={18} /><span><strong>People</strong><small>{R.members.length} in this room</small></span></button>
+            <button className="pf-row" onClick={() => { setMenu(false); setPeopleOpen(true); }}><Users size={20} /><span><strong>People</strong><small>{R.members.length} in this room</small></span></button>
             {!room.ended && notifyOn !== null && (
               <label className="toggle rm-notify">
-                <Bell size={18} />
+                <Bell size={20} />
                 <span className="toggle-text"><strong>Notifications for this room</strong><small>When it is about to start, or the host starts it</small></span>
                 <input type="checkbox" checked={notifyOn} onChange={(e) => { const v = e.target.checked; setNotifyOn(v); setRoomNotify(room.id, v).catch((er) => { setNotifyOn(!v); say(why(er)); }); }} />
                 <span className="switch" aria-hidden />
@@ -616,18 +636,18 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
             )}
             {isHost && !room.ended && <>
               <button className="pf-row" onClick={() => { setMenu(false); tryDo(() => callRoom(room.id), "Sent to everyone who has notifications on"); }}>
-                <Bell size={18} /><span><strong>Let everyone know we’re starting</strong><small>A notification to the people in this room</small></span></button>
+                <Bell size={20} /><span><strong>Let everyone know we’re starting</strong><small>A notification to the people in this room</small></span></button>
               <button className="pf-row" onClick={() => { setMenu(false); setTiming(true); }}>
-                <CalendarBlank size={18} /><span><strong>Start time</strong><small>{room.starts_at && new Date(room.starts_at) > new Date() ? when(room.starts_at) : "Not set"}</small></span></button>
+                <CalendarBlank size={20} /><span><strong>Start time</strong><small>{room.starts_at && new Date(room.starts_at) > new Date() ? when(room.starts_at) : "Not set"}</small></span></button>
               <button className="pf-row" onClick={() => { setMenu(false); tryDo(() => setRoom(room.id, { locked: !room.locked }), room.locked ? "Room unlocked" : "Room locked: no one new can join"); }}>
-                {room.locked ? <LockOpen size={18} /> : <LockIcon size={18} />}<span><strong>{room.locked ? "Unlock the room" : "Lock the room"}</strong><small>{room.locked ? "Let people join with the code again" : "Stop anyone new from joining"}</small></span></button>
+                {room.locked ? <LockOpen size={20} /> : <LockIcon size={20} />}<span><strong>{room.locked ? "Unlock the room" : "Lock the room"}</strong><small>{room.locked ? "Let people join with the code again" : "Stop anyone new from joining"}</small></span></button>
               <button className="pf-row" onClick={() => { setMenu(false); setStyling(true); }}>
-                <MapTrifold size={18} /><span><strong>Change the room</strong><small>{STYLES[(room.style ?? "chapel") as Style].label}</small></span></button>
+                <MapTrifold size={20} /><span><strong>Change the room</strong><small>{STYLES[(room.style ?? "chapel") as Style].label}</small></span></button>
               <button className="pf-row danger" onClick={() => { if (confirm("End this room for everyone? No one can post after it ends.")) { setMenu(false); tryDo(() => setRoom(room.id, { ended: true }), "Room ended"); } }}>
-                <DoorOpen size={18} /><span><strong>End the room</strong><small>For everyone</small></span></button>
+                <DoorOpen size={20} /><span><strong>End the room</strong><small>For everyone</small></span></button>
             </>}
             <button className="pf-row danger" onClick={() => { if (confirm(isHost ? "Leave the room? Another person will become the host, or the room ends if you are the last one." : "Leave this room?")) { setMenu(false); leaveRoom(room.id).then(onBack).catch((e) => say(why(e))); } }}>
-              <SignOut size={18} /><span><strong>Leave the room</strong></span></button>
+              <SignOut size={20} /><span><strong>Leave the room</strong></span></button>
           </div>
         </Sheet>
       )}
@@ -639,9 +659,9 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
               const p = R.people[m.user_id];
               return (
                 <div key={m.user_id} className="rm-person">
-                  <span className="rm-av-wrap"><Avatar p={p} size={40} />{R.here.has(m.user_id) && <i className="rm-here" aria-label="Here now" />}</span>
+                  <span className="rm-av-wrap"><Avatar p={p} size={48} />{R.here.has(m.user_id) && <i className="rm-here" aria-label="Here now" />}</span>
                   <span><strong>{p?.name ?? "Someone"}{m.user_id === uid ? " (you)" : ""}</strong><small>{m.role === "host" ? "Host" : m.muted ? "Muted" : p?.bio || "Member"}</small></span>
-                  {m.user_id !== uid && <button className="icon-btn" aria-label={`Options for ${p?.name ?? "this person"}`} onClick={() => { setPeopleOpen(false); setAct({ kind: "person", uid: m.user_id }); }}><MoreHorizontal size={16} /></button>}
+                  {m.user_id !== uid && <button className="round inner" aria-label={`Options for ${p?.name ?? "this person"}`} onClick={() => { setPeopleOpen(false); setAct({ kind: "person", uid: m.user_id }); }}><MoreHorizontal size={20} /></button>}
                 </div>
               );
             })}
@@ -658,15 +678,15 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
         return (
           <Sheet title={title} onClose={() => setAct(null)}>
             <div className="rm-menu">
-              {mine && target.kind !== "person" && <button className="pf-row danger" onClick={() => { setAct(null); tryDo(() => target.kind === "message" ? removeMessage(target.m.id) : removePrayer((target as { p: Prayer }).p.id), "Removed"); }}><Trash2 size={18} /><span><strong>Remove</strong></span></button>}
-              {!mine && isHost && target.kind !== "person" && <button className="pf-row danger" onClick={() => { setAct(null); tryDo(() => target.kind === "message" ? removeMessage(target.m.id) : removePrayer((target as { p: Prayer }).p.id), "Removed"); }}><Trash2 size={18} /><span><strong>Remove for everyone</strong><small>As host</small></span></button>}
-              {!mine && <button className="pf-row" onClick={() => { setAct(null); setReporting(target); }}><Flag size={18} /><span><strong>Report</strong><small>Our team reviews every report</small></span></button>}
-              {!mine && who && who !== uid && <button className="pf-row" onClick={() => { block(who); setAct(null); bump((n) => n + 1); say(`${name(who)} is blocked. You won’t see their messages.`); }}><Prohibit size={18} /><span><strong>Block {name(who)}</strong><small>Hide their messages and requests on this device</small></span></button>}
+              {mine && target.kind !== "person" && <button className="pf-row danger" onClick={() => { setAct(null); tryDo(() => target.kind === "message" ? removeMessage(target.m.id) : removePrayer((target as { p: Prayer }).p.id), "Removed"); }}><Trash2 size={20} /><span><strong>Remove</strong></span></button>}
+              {!mine && isHost && target.kind !== "person" && <button className="pf-row danger" onClick={() => { setAct(null); tryDo(() => target.kind === "message" ? removeMessage(target.m.id) : removePrayer((target as { p: Prayer }).p.id), "Removed"); }}><Trash2 size={20} /><span><strong>Remove for everyone</strong><small>As host</small></span></button>}
+              {!mine && <button className="pf-row" onClick={() => { setAct(null); setReporting(target); }}><Flag size={20} /><span><strong>Report</strong><small>Our team reviews every report</small></span></button>}
+              {!mine && who && who !== uid && <button className="pf-row" onClick={() => { block(who); setAct(null); bump((n) => n + 1); say(`${name(who)} is blocked. You won’t see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their messages and requests on this device</small></span></button>}
               {isHost && member && member.role !== "host" && <>
                 <button className="pf-row" onClick={() => { setAct(null); tryDo(() => muteMember(room.id, member.user_id, !member.muted), member.muted ? "Unmuted" : "Muted"); }}>
-                  {member.muted ? <SpeakerHigh size={18} /> : <SpeakerSlash size={18} />}<span><strong>{member.muted ? "Unmute" : "Mute"} {name(who)}</strong><small>{member.muted ? "Let them post again" : "They can read but not post"}</small></span></button>
+                  {member.muted ? <SpeakerHigh size={20} /> : <SpeakerSlash size={20} />}<span><strong>{member.muted ? "Unmute" : "Mute"} {name(who)}</strong><small>{member.muted ? "Let them post again" : "They can read but not post"}</small></span></button>
                 <button className="pf-row danger" onClick={() => { if (confirm(`Remove ${name(who)} from the room? They won’t be able to rejoin.`)) { setAct(null); tryDo(() => removeMember(room.id, member.user_id), "Removed from the room"); } }}>
-                  <SignOut size={18} /><span><strong>Remove from the room</strong><small>They can’t rejoin</small></span></button>
+                  <SignOut size={20} /><span><strong>Remove from the room</strong><small>They can’t rejoin</small></span></button>
               </>}
               {target.kind === "prayer" && !who && !mine && <p className="ss-note">This request was shared anonymously.</p>}
             </div>
@@ -730,7 +750,7 @@ function ReportSheet({ room, t, onClose, onSent }: { room: string; t: Target; on
   return (
     <Sheet title="Report" onClose={onClose}>
       <div className="rm-reasons" role="radiogroup">
-        {REASONS.map(([k, l]) => <button key={k} role="radio" aria-checked={reason === k} className={reason === k ? "on" : ""} onClick={() => setReason(k)}>{l}{reason === k && <Check size={16} />}</button>)}
+        {REASONS.map(([k, l]) => <button key={k} role="radio" aria-checked={reason === k} className={reason === k ? "on" : ""} onClick={() => setReason(k)}>{l}{reason === k && <Check size={20} />}</button>)}
       </div>
       <label className="rm-field"><span>Anything else we should know? (optional)</span><textarea value={note} maxLength={500} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
       {reason === "minor-safety" && <p className="ss-note">If a child is in danger right now, contact local emergency services.</p>}
@@ -765,12 +785,12 @@ function Chat({ R, uid, me, room, blockedSet, name, onAct, say }: {
             const mine = m.user_id === uid;
             return (
               <div key={m.id} className={`rm-msg${mine ? " mine" : ""}${same ? " same" : ""}`}>
-                {!same && !mine && <Avatar p={R.people[m.user_id]} size={28} />}
+                {!same && !mine && <Avatar p={R.people[m.user_id]} size={32} />}
                 <div className="rm-bubble-wrap">
                   {!same && <small>{mine ? "You" : name(m.user_id)} · {when(m.created_at)}</small>}
                   <div className={`rm-bubble${m.removed ? " removed" : ""}`}>{m.removed ? "Message removed" : m.body}</div>
                 </div>
-                {!m.removed && <button className="rm-more" aria-label="Message options" onClick={() => onAct({ kind: "message", m })}><MoreHorizontal size={16} /></button>}
+                {!m.removed && <button className="rm-more" aria-label="Message options" onClick={() => onAct({ kind: "message", m })}><MoreHorizontal size={20} /></button>}
               </div>
             );
           })}
@@ -780,7 +800,7 @@ function Chat({ R, uid, me, room, blockedSet, name, onAct, say }: {
       {!room.ended && me && (
         <form className="rm-compose" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <input value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="Write a message" aria-label="Message" />
-          <button type="submit" disabled={!text.trim() || busy} aria-label="Send"><Send size={18} /></button>
+          <button type="submit" disabled={!text.trim() || busy} aria-label="Send"><Send size={20} /></button>
         </form>
       )}
     </section>
@@ -821,13 +841,13 @@ function Prayers({ R, uid, room, blockedSet, name, onAct, say }: {
             return (
               <article key={p.id} className="rm-prayer">
                 <header>
-                  {p.author ? <Avatar p={R.people[p.author]} size={24} /> : <span className="rm-av anon" style={{ width: 24, height: 24 }}><HandsPraying size={12} /></span>}
+                  {p.author ? <Avatar p={R.people[p.author]} size={32} /> : <span className="rm-av anon" style={{ width: 32, height: 32 }}><HandsPraying size={16} /></span>}
                   <small>{p.author === uid ? "You" : !p.author && R.mine.has(p.id) ? "You, without your name" : name(p.author)} · {when(p.created_at)}</small>
-                  <button className="rm-more" aria-label="Request options" onClick={() => onAct({ kind: "prayer", p })}><MoreHorizontal size={16} /></button>
+                  <button className="rm-more" aria-label="Request options" onClick={() => onAct({ kind: "prayer", p })}><MoreHorizontal size={20} /></button>
                 </header>
                 <p>{p.body}</p>
                 <button className={`rm-prayed${on ? " on" : ""}`} onClick={() => tap(p)} aria-pressed={on}>
-                  <HandsPraying size={16} fill={on ? "currentColor" : undefined} /> {on ? "You prayed" : "I prayed"}{n ? <em>{n}</em> : null}
+                  <HandsPraying size={20} fill={on ? "currentColor" : undefined} /> {on ? "You prayed" : "I prayed"}{n ? <em>{n}</em> : null}
                 </button>
               </article>
             );
@@ -847,7 +867,7 @@ function Passage(props: { room: Room; isHost: boolean; tr: Translation; onFollow
   const pick = () => { const r = typedRef(typed); if (!r) { say("Try a reference like John 3:16"); return; } setRoom(room.id, { passage: r }).catch((e) => say(why(e))); };
   return (
     <section className="rm-passage">
-      <header><small><BookOpenText size={14} /> Read together</small><strong>No passage yet</strong></header>
+      <header><small><BookOpenText size={16} /> Read together</small><strong>No passage yet</strong></header>
       {isHost && !room.ended ? (
         <form className="rm-code" onSubmit={(e) => { e.preventDefault(); pick(); }}>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="e.g. Psalm 23" aria-label="Passage" />
@@ -882,18 +902,18 @@ function PassageOn({ room, isHost, tr, onFollow, say }: { room: Room; isHost: bo
   return (
     <section className="rm-passage" aria-live="polite">
       <header>
-        <small><BookOpenText size={14} /> {isHost ? "You are leading" : "Following the host"}</small>
+        <small><BookOpenText size={16} /> {isHost ? "You are leading" : "Following the host"}</small>
         <strong>{label(room.passage!)}</strong>
       </header>
       <p className="rm-verse">{list === null ? <span className="rm-dot-pulse" /> : cur ? cur.text : list.length === 0 ? "This chapter couldn’t be loaded." : "That verse isn’t in this chapter."}</p>
       {list && cur && (v > 1 || v < last) && <p className="rm-around">{list.filter((x) => x.verse === v + 1).map((x) => <span key={x.verse}><b>{x.verse}</b> {x.text}</span>)}</p>}
       <div className="rm-passage-actions">
         {isHost && !room.ended && <>
-          <button className="icon-btn" onClick={() => step(-1)} disabled={v === 1 && c === 1} aria-label="Previous verse"><ChevronLeft size={18} /></button>
-          <button className="icon-btn" onClick={() => step(1)} disabled={!list?.length} aria-label="Next verse"><ChevronRight size={18} /></button>
+          <button className="round inner" onClick={() => step(-1)} disabled={v === 1 && c === 1} aria-label="Previous verse"><ChevronLeft size={20} /></button>
+          <button className="round inner" onClick={() => step(1)} disabled={!list?.length} aria-label="Next verse"><ChevronRight size={20} /></button>
           <button className="rm-small-btn ghost" onClick={() => setPicking((x) => !x)}>Change passage</button>
         </>}
-        <button className="rm-small-btn" onClick={onFollow}><MapTrifold size={16} /> See it on the map</button>
+        <button className="rm-small-btn ghost" onClick={onFollow}><MapTrifold size={20} /> See it on the map</button>
       </div>
       {picking && (
         <form className="rm-code" onSubmit={(e) => { e.preventDefault(); pick(); }}>

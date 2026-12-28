@@ -40,7 +40,7 @@ export function SignIn() {
           <label className="pf-field"><span>Email</span>
             <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </label>
-          <button className="pf-send" type="submit" disabled={busy}><EnvelopeSimple size={16} /> {busy ? "Sending…" : "Email me a code"}</button>
+          <button className="pf-send" type="submit" disabled={busy}><EnvelopeSimple size={20} /> {busy ? "Sending…" : "Email me a code"}</button>
         </form>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); verify(); }}>
@@ -48,7 +48,7 @@ export function SignIn() {
           <label className="pf-field"><span>Code</span>
             <input className="pf-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} placeholder="123456" autoFocus /></label>
-          <button className="pf-send" type="submit" disabled={busy || code.length < 6}><Check size={16} /> {busy ? "Checking…" : "Sign in"}</button>
+          <button className="pf-send" type="submit" disabled={busy || code.length < 6}><Check size={20} /> {busy ? "Checking…" : "Sign in"}</button>
           <div className="pf-links">
             <button type="button" onClick={send} disabled={busy}>Send a new code</button>
             <button type="button" onClick={() => { setStep("ask"); setErr(""); }}>Use another email</button>
@@ -59,11 +59,11 @@ export function SignIn() {
       {step === "ask" && (
         <>
           <div className="pf-or"><span>or</span></div>
-          {GOOGLE && <button className="pf-google" onClick={() => signInWithGoogle().catch((e) => setErr(e.message))}><GoogleLogo size={18} /> Continue with Google</button>}
-          <button className="pf-google" onClick={guest} disabled={busy} style={GOOGLE ? { marginTop: 8 } : undefined}><UserCircle size={18} /> Continue as guest</button>
+          {GOOGLE && <button className="pf-google" onClick={() => signInWithGoogle().catch((e) => setErr(e.message))}><GoogleLogo size={20} /> Continue with Google</button>}
+          <button className="pf-google" onClick={guest} disabled={busy} style={GOOGLE ? { marginTop: 8 } : undefined}><UserCircle size={20} /> Continue as guest</button>
         </>
       )}
-      <p className="pf-empty">New here? Your email creates your account, with no password, and is used only to sign you in. As a guest, you can only get back to your character and rooms on this device.</p>
+      <p className="ss-note">New here? Your email creates your account, with no password, and is used only to sign you in. As a guest, you can only get back to your character and rooms on this device.</p>
     </div>
   );
 }

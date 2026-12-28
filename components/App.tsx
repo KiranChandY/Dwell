@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Rooms from "./Rooms";
 import Settings from "./Settings";
+import { useLightSync } from "@/lib/light";
 import { savedTranslation, saveTranslation, type Translation } from "@/lib/passage";
 
 const codeFrom = (h: string) => /^#room\/([A-Za-z0-9]{8})$/.exec(h)?.[1]?.toUpperCase() ?? null;
@@ -11,6 +12,7 @@ export default function App() {
   const [code, setCode] = useState<string | null>(null);
   const [intent, setIntent] = useState<"create" | null>(null);
   const [settings, setSettings] = useState(false);
+  useLightSync();
   const [tr, setTrState] = useState<Translation>("web");
   useEffect(() => {
     setTrState(savedTranslation());

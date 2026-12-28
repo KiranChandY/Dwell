@@ -23,8 +23,8 @@ export default function VoiceBar({ v, uid, isHost, people, forceListen }: {
     return (
       <section className="vc vc-off" aria-label="Voice">
         <div className="vc-join">
-          {!forceListen && <button className="rm-small-btn vc-primary" disabled={busy} onClick={() => v.join(false)}><Mic size={16} /> {busy ? "Joining…" : "Join voice"}</button>}
-          <button className="rm-small-btn" disabled={busy} onClick={() => v.join(true)}><Headphones size={16} /> Listen only</button>
+          {!forceListen && <button className="rm-small-btn vc-primary" disabled={busy} onClick={() => v.join(false)}><Mic size={20} /> {busy ? "Joining…" : "Join voice"}</button>}
+          <button className="rm-small-btn" disabled={busy} onClick={() => v.join(true)}><Headphones size={20} /> Listen only</button>
         </div>
         <small className="vc-cap">{v.status === "denied" ? "Your microphone is blocked. Allow it in your browser’s settings, or listen only."
           : v.status === "full" ? `Voice is full (${MAX_VOICE} people). You can still use the chat.`
@@ -58,12 +58,12 @@ export default function VoiceBar({ v, uid, isHost, people, forceListen }: {
       {v.notice && <p className="vc-note" role="status">{v.notice}</p>}
       <div className="vc-controls">
         {v.meta.listen && !v.meta.mic
-          ? <button className="rm-small-btn" disabled={forceListen} onClick={() => v.setMic(true)}><Mic size={16} /> Talk</button>
+          ? <button className="rm-small-btn" disabled={forceListen} onClick={() => v.setMic(true)}><Mic size={20} /> Talk</button>
           : <button className={`rm-small-btn${v.meta.mic ? "" : " vc-muted"}`} onClick={() => v.setMic(!v.meta.mic)} aria-pressed={!v.meta.mic}>
-              {v.meta.mic ? <><Mic size={16} /> Mute</> : <><MicOff size={16} /> Unmute</>}</button>}
+              {v.meta.mic ? <><Mic size={20} /> Mute</> : <><MicOff size={20} /> Unmute</>}</button>}
         <button className={`rm-small-btn${v.meta.hand ? " on" : ""}`} onClick={() => v.setHand(!v.meta.hand)} aria-pressed={v.meta.hand} aria-label={v.meta.hand ? "Lower your hand" : "Raise your hand"}>
-          <HandPalm size={16} /> {v.meta.hand ? "Lower" : "Hand"}</button>
-        <button className="rm-small-btn vc-leave" onClick={v.leave} aria-label="Leave voice"><PhoneX size={16} /> Leave</button>
+          <HandPalm size={20} /> {v.meta.hand ? "Lower" : "Hand"}</button>
+        <button className="rm-small-btn vc-leave" onClick={v.leave} aria-label="Leave voice"><PhoneX size={20} /> Leave</button>
       </div>
       {isHost && others.length > 0 && v.meta.group === "all" && (
         <div className="vc-host">

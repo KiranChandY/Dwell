@@ -5,7 +5,7 @@
  * close button, to put it away and have the whole room again. Typing opens it fully. On a wide screen it is
  * a floating card on the right.
  */
-import { useEffect, useRef, useState, type ReactNode, type PointerEvent as PE } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as PE } from "react";
 
 export type Snap = "mid" | "full";
 
@@ -20,12 +20,16 @@ export function useNarrow() {
   return narrow;
 }
 
-export default function RoomSheet({ top, children, snap, setSnap, onInset, onClose }: {
+export default function RoomSheet({ top, children, snap, setSnap, onInset, onClose, tab }: {
   top: ReactNode; children: ReactNode; snap: Snap; setSnap: (s: Snap) => void;
   /** how much of the room the sheet covers now, and at its middle height (to size the room) */
   onInset: (now: number, mid: number) => void;
   onClose: () => void;
+  /** which tab is showing: a new one starts from its top */
+  tab?: string;
 }) {
+  const scroll = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [tab]);
   const narrow = useNarrow();
   const sheet = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -74,7 +78,7 @@ export default function RoomSheet({ top, children, snap, setSnap, onInset, onClo
   const grab = narrow ? { onPointerDown: down, onPointerMove: move, onPointerUp: up, onPointerCancel: up } : {};
 
   return (
-    <div ref={sheet} className={`rm-side${narrow ? " sheet" : " card"}${drag !== null ? " dragging" : ""}`}
+    <div ref={sheet} className={`rm-side glass-2${narrow ? " sheet" : " card"}${drag !== null ? " dragging" : ""}`}
       style={narrow && room ? { height: h } : undefined} data-snap={snap}
       onClickCapture={(e) => { if (swallow.current) { e.stopPropagation(); e.preventDefault(); } }}>
       {narrow && (
@@ -82,7 +86,7 @@ export default function RoomSheet({ top, children, snap, setSnap, onInset, onClo
           onClick={() => setSnap(snap === "full" ? "mid" : "full")}><i /></button>
       )}
       <div className="rm-side-top" ref={topRef} {...grab}>{top}</div>
-      <div className="rm-side-scroll"
+      <div className="rm-side-scroll" ref={scroll}
         onFocusCapture={(e) => { const t = e.target as HTMLElement; if (narrow && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) setSnap("full"); }}>
         {children}
       </div>
