@@ -57,7 +57,7 @@ export function RemindSheet({ people, first, tr, onClose }: { people: Person[]; 
       {people.length ? <div className="rm-field"><span>Who</span>
         <ul className="rows">{people.map((p) => { const on = to.has(p.user_id); return (
           <li key={p.user_id}><button className="row" role="checkbox" aria-checked={on} onClick={() => pick(p.user_id)}><Avatar p={p} size={40} /><span className="row-main"><strong>{p.name}</strong></span><i className={`pick${on ? " on" : ""}`} aria-hidden>{on && <Check size={16} />}</i></button></li>); })}</ul>
-      </div> : <p className="none">You can remind people you share a room with. Invite someone to one of your rooms first.</p>}
+      </div> : <p className="none">You can remind people you share a private room with. Invite someone to one of your rooms first.</p>}
       {err && <p className="rm-err" role="alert">{err}</p>}
       {people.length > 0 && <button className="ss-primary" disabled={!to.size || busy} onClick={send}><Bell size={20} /> {busy ? "Sending…" : to.size ? `Remind ${to.size === 1 ? names([...to]) : `${to.size} people`}` : "Choose who to remind"}</button>}
     </Sheet>

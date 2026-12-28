@@ -1,17 +1,18 @@
 # Dwell
 
-Small, invite-only rooms to pray for each other, read the Bible verse by verse and talk by voice.
+Small live rooms, private or public, to pray for each other, read the Bible verse by verse and talk by voice.
 Dwell grew out of the rooms in [Bible Atlas](https://bible-atlas-murex.vercel.app) and now stands on its own: its own
 site, database and accounts.
 
 ## What's inside
 
 - **Rooms**: live audio rooms for prayer, Bible study or quiet time. The host and the people the host brings up speak; everyone else listens and can ask to speak. Put a room away and keep listening while you look around the app. Join with an 8-character code or link.
+- **Discover**: a host can open a new room to anyone on Dwell. People find public rooms by kind or by searching, and see who hosts, how many are there now and what it's about before joining. A room can't be switched from private to public. Locked, ended, full, long-quiet and repeatedly reported rooms are left out, and sharing only a public room doesn't let people send each other reminders.
 - **Characters**: twenty-five drawn people to choose from as your picture.
 - **Prayer wall**: share a request (with or without your name) and see when someone has prayed. Requests disappear after 30 days.
 - **Read together**: the host steps through a passage (WEB or KJV) and it changes on every screen. "See it on the map" opens it in Bible Atlas.
 - **Voice**: up to 8 speakers and about 20 people live at once, sent directly between phones. Nothing is recorded. The host can turn microphones off, move someone back to listening, or mute them.
-- **Safety**: invite-only, no private messages, no email addresses, links, phone numbers or money requests; hosts can mute, remove, lock and end; anyone can report or block.
+- **Safety**: private by default, no private messages, no email addresses, links, phone numbers or money requests; hosts can mute, remove, lock and end; anyone can report or block.
 - **Notifications**: when a room is about to start, or the host starts it.
 
 ## Built with

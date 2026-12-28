@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Dwell",
     short_name: "Dwell",
-    description: "Pray and read the Bible together, in small invite-only rooms.",
+    description: "Pray and read the Bible together, in small live rooms.",
     start_url: "/?source=app",
     scope: "/",
     display: "standalone",

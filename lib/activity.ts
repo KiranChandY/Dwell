@@ -16,7 +16,7 @@ export const WHAT: Record<Kind, { label: string; did: string; color: string }> =
   said: { label: "Messages", did: "Wrote", color: "var(--c-sky)" },
 };
 export const DAY = 864e5;
-export type Lately = { rooms: Room[]; members: Member[]; people: Record<string, Person>; prayers: Prayer[]; prayed: Set<number>; /** for me, not done yet */ reminders: Reminder[]; events: Event[]; /** complete from here on */ since: number };
+export type Lately = { rooms: Room[]; members: Member[]; /** people I share a private room with; those only in public rooms are not listed as friends */ friends: Set<string>; people: Record<string, Person>; prayers: Prayer[]; prayed: Set<number>; /** for me, not done yet */ reminders: Reminder[]; events: Event[]; /** complete from here on */ since: number };
 const CAP = 1000; // the most rows one answer holds
 
 async function load(uid: string): Promise<Lately> {
@@ -41,8 +41,9 @@ async function load(uid: string): Promise<Lately> {
     ...((msg.data ?? []) as { user_id: string; room_id: string; created_at: string }[]).map((m) => ({ t: at(m), who: m.user_id, kind: "said" as const, room: m.room_id })),
   ].filter((e) => !e.who || !no.has(e.who)).sort((a, b) => b.t - a.t);
   const cut = [prayers, mine, amen.data ?? [], msg.data ?? []].filter((r) => r.length >= CAP).map((r) => at(r[r.length - 1] as { created_at: string }));
+  const open = new Set(rooms.filter((r) => r.is_public).map((r) => r.id)), members = (mem.data ?? []) as Member[];
   return {
-    rooms, members: (mem.data ?? []) as Member[], prayers, events, since: Math.max(Date.now() - 56 * DAY, ...cut),
+    rooms, members, friends: new Set(members.filter((m) => m.user_id !== uid && !open.has(m.room_id)).map((m) => m.user_id)), prayers, events, since: Math.max(Date.now() - 56 * DAY, ...cut),
     people: Object.fromEntries(((ppl.data ?? []) as Person[]).filter((p) => !no.has(p.user_id)).map((p) => [p.user_id, p])),
     reminders: rem.filter((r) => !no.has(r.from_user)),
     prayed: new Set(mine.map((p) => p.prayer_id)),

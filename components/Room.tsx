@@ -13,12 +13,13 @@ import {
   Trash2, Flag, MoreHorizontal, ShareIos, Check, X, ChevronDown, ChevronLeft, ChevronRight, BookOpenText, Bell, Mic, MicOff, HandPalm, Headphones, Heart,
 } from "./icons";
 import { Avatar, Sheet, InviteBox, label, typedRef, when } from "./Rooms";
+import { KIND_EM } from "./Discover";
 import RoomSheet, { useNarrow, type Snap } from "./RoomSheet";
 import { useVoice, MAX_LIVE, REACTIONS } from "@/lib/voice";
 import { setReminders } from "@/lib/remind";
 import { getPassage, type Verse, type Translation } from "@/lib/passage";
 import {
-  KINDS, leaveRoom, setRoom, removeMember, muteMember, setSpeaker, roomNotify, setRoomNotify, setRoomStart, callRoom,
+  KINDS, leaveRoom, setRoom, removeMember, muteMember, setSpeaker, roomHere, roomNotify, setRoomNotify, setRoomStart, callRoom,
   sendMessage, removeMessage, addPrayer, removePrayer, setPrayed, report, blocked, block, useRoom, why,
   type Person, type Room, type Prayer, type Message,
 } from "@/lib/rooms";
@@ -27,7 +28,6 @@ const REASONS: [string, string][] = [
   ["harassment", "Harassment or bullying"], ["scam", "Scam, money or contact requests"], ["inappropriate", "Inappropriate content"],
   ["false-teaching", "Misleading or harmful teaching"], ["minor-safety", "A child may be at risk"], ["other", "Something else"],
 ];
-const KIND_EM = { prayer: "🙏", study: "📖", quiet: "🌙" } as const;
 type Target = { kind: "message"; m: Message } | { kind: "prayer"; p: Prayer } | { kind: "person"; uid: string };
 type Tab = "passage" | "chat" | "prayer";
 
@@ -74,6 +74,14 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
   const ready = !!room && !!myRow && !ended && !R.gone;
   useEffect(() => { if (ready) V.join(); else V.leave(); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (V.notice) say(V.notice); }, [V.notice]);
+  // Discover shows how many people are in a public room
+  const counted = ready && !!room?.is_public;
+  useEffect(() => {
+    if (!counted) return;
+    const beat = () => roomHere(id, true), t = window.setInterval(beat, 60000);
+    beat();
+    return () => { window.clearInterval(t); roomHere(id, false); };
+  }, [counted, id]);
   // tell me when the host moves me
   const was = useRef<boolean | null>(null);
   useEffect(() => {
@@ -191,7 +199,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
       <main className="live-scroll">
         <div className="live-in">
           <div className="live-title">
-            <p><span className="em" aria-hidden>{KIND_EM[room.kind]}</span> {KINDS[room.kind].label}{room.locked && <> · <LockIcon size={16} /> Locked</>}</p>
+            <p><span className="em" aria-hidden>{KIND_EM[room.kind]}</span> {KINDS[room.kind].label}{room.is_public && <> · Public</>}{room.locked && <> · <LockIcon size={16} /> Locked</>}</p>
             <button className="round" onClick={() => setMenu(true)} aria-label="Room menu"><MoreHorizontal size={24} /></button>
             <h1>{room.name}</h1>
             <small>{ended ? `${order.length} ${order.length === 1 ? "person" : "people"}` : `${here.length} here now · Nothing is recorded`}</small>
@@ -245,7 +253,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
         </RoomSheet>
       )}
 
-      {invite && <Sheet title="Invite people" onClose={() => setInvite(false)}><InviteBox code={room.code} name={room.name} />
+      {invite && <Sheet title="Invite people" onClose={() => setInvite(false)}><InviteBox code={room.code} name={room.name} pub={room.is_public} />
         {room.locked && <p className="ss-note">The room is locked, so the code won’t work until you unlock it.</p>}</Sheet>}
 
       {menu && (
@@ -366,7 +374,7 @@ function StartSheet({ room, onClose, onSaved }: { room: Room; onClose: () => voi
   );
 }
 
-function ReportSheet({ room, t, onClose, onSent }: { room: string; t: Target; onClose: () => void; onSent: () => void }) {
+export function ReportSheet({ room, t, onClose, onSent }: { room: string; t: Target | { kind: "room" }; onClose: () => void; onSent: () => void }) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -376,7 +384,7 @@ function ReportSheet({ room, t, onClose, onSent }: { room: string; t: Target; on
     try {
       await report({
         room, reason, note,
-        target: t.kind === "person" ? t.uid : t.kind === "message" ? t.m.user_id : t.p.author,
+        target: t.kind === "person" ? t.uid : t.kind === "message" ? t.m.user_id : t.kind === "prayer" ? t.p.author : null,
         message: t.kind === "message" ? t.m.id : undefined, prayer: t.kind === "prayer" ? t.p.id : undefined,
       });
       onSent();
@@ -463,6 +471,7 @@ function Prayers({ R, uid, room, blockedSet, name, onAct, say }: {
       {!room.ended && (
         <div className="rm-add-prayer">
           <textarea value={text} maxLength={500} rows={2} onChange={(e) => setText(e.target.value)} placeholder="Share a prayer request with this room" aria-label="Prayer request" />
+          {room.is_public && <small>This room is public. Anyone on Dwell can join and read this.</small>}
           <div className="rm-add-row">
             <label className="rm-check small"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /><span>Share without my name</span></label>
             <button className="rm-small-btn" disabled={text.trim().length < 3 || busy} onClick={add}>{busy ? "Sharing…" : "Share"}</button>

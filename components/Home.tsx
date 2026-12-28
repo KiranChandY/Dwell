@@ -2,17 +2,17 @@
 /** Home, once you are in: Today, Rooms, Prayer, People and You, along a bar at the bottom. */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Avatar, CreateSheet, Sheet, when } from "./Rooms";
-import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, SquaresFour, UserIcon, Users, ArrowUp, ArrowFewer, Bell, type Icon } from "./icons";
+import { Discover, KIND_EM } from "./Discover";
+import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, SquaresFour, UserIcon, Users, ArrowUp, ArrowFewer, Bell, Search, type Icon } from "./icons";
 import { RemindSheet, ReadSheet, RemindersSwitch, chapterName } from "./Remind";
 import { finish, type Reminder } from "@/lib/remind";
 import type { Translation } from "@/lib/passage";
-import { KINDS, setPrayed, why, type Person, type Prayer, type Room } from "@/lib/rooms";
+import { KINDS, setPrayed, why, type Person, type Prayer, type PublicRoom, type Room } from "@/lib/rooms";
 import { useLately, streak, dayOf, addDays, weekOf, ago, span, WHAT, DAY, type Event, type Kind, type Lately } from "@/lib/activity";
 
 export type HomeTab = "today" | "rooms" | "prayer" | "people" | "you";
 const TABS: [HomeTab, string, Icon][] = [["today", "Today", HouseLine], ["rooms", "Rooms", SquaresFour], ["prayer", "Prayer", HandsPraying], ["people", "People", Users], ["you", "You", UserIcon]];
 const KINDS_OF = Object.keys(WHAT) as Kind[];
-const KIND_EM = { prayer: "🙏", study: "📖", quiet: "🌙" } as const;
 const n = (x: number, one: string, many = one + "s") => `${x} ${x === 1 ? one : many}`;
 const later = (r: Room) => (r.starts_at && new Date(r.starts_at).getTime() > Date.now() ? new Date(r.starts_at).getTime() : 0);
 /** an emoji, kept on the same line as the word after it */
@@ -29,14 +29,15 @@ function Card({ title, icon, more, children, className = "" }: { title?: ReactNo
 }
 const Legend = ({ none }: { none?: boolean }) => <ul className="legend">{KINDS_OF.map((k) => <li key={k}><i style={{ background: WHAT[k].color }} />{WHAT[k].label}</li>)}{none && <li><i className="hatch" />Quiet</li>}</ul>;
 
-type P = { d: Lately; uid: string; me: Person; go: (t: HomeTab) => void; onOpen: (id: string) => void; onCreate: () => void; pray: (p: Prayer) => void; onRemind: (who?: string) => void; onRead: (r: Reminder) => void; onFinish: (r: Reminder) => void };
+type P = { d: Lately; uid: string; me: Person; go: (t: HomeTab) => void; onOpen: (id: string) => void; onCreate: (open?: boolean) => void; onDiscover: () => void; pray: (p: Prayer) => void; onRemind: (who?: string) => void; onRead: (r: Reminder) => void; onFinish: (r: Reminder) => void };
 
-export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onSettings, create, onCreateShown }: {
-  uid: string; me: Person; tr: Translation; tab: HomeTab; setTab: (t: HomeTab) => void; onOpen: (id: string) => void; onJoin: (code: string) => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void;
+export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onFind, onSettings, create, onCreateShown }: {
+  uid: string; me: Person; tr: Translation; tab: HomeTab; setTab: (t: HomeTab) => void; onOpen: (id: string) => void; onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void;
 }) {
   const { d, err, refresh } = useLately(uid);
-  const [creating, setCreating] = useState(!!create);
-  useEffect(() => { if (create) { setCreating(true); onCreateShown?.(); } }, [create]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [creating, setCreating] = useState<false | "private" | "public">(create ? "private" : false);
+  const [found, setFound] = useState(false);                          // Rooms: yours, or Discover
+  useEffect(() => { if (create) { setCreating("private"); onCreateShown?.(); } }, [create]); // eslint-disable-line react-hooks/exhaustive-deps
   const [, tick] = useState(0);
   useEffect(() => { const t = window.setInterval(() => tick((x) => x + 1), 30000); return () => window.clearInterval(t); }, []);
   const [bad, setBad] = useState("");
@@ -54,16 +55,16 @@ export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onSetti
     setBad(""); setReading(null);
     try { await finish(d!.reminders.filter((x) => x.kind === r.kind && x.passage === r.passage).map((x) => x.id)); await refresh(); } catch (e) { setBad(why(e)); }
   };
-  const friends = d ? Object.values(d.people).filter((p) => p.user_id !== uid && d.members.some((m) => m.user_id === p.user_id)).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const friends = d ? Object.values(d.people).filter((p) => d.friends.has(p.user_id)).sort((a, b) => a.name.localeCompare(b.name)) : [];
   const go = (t: HomeTab) => { setTab(t); document.querySelector(".home")?.scrollTo(0, 0); };
-  const props = d && { d, uid, me, go, onOpen, onCreate: () => setCreating(true), pray, onFinish, onRead: setReading, onRemind: (who?: string) => setReminding({ who }) };
+  const props = d && { d, uid, me, go, onOpen, onCreate: (open?: boolean) => setCreating(open === true ? "public" : "private"), onDiscover: () => { setFound(true); go("rooms"); }, pray, onFinish, onRead: setReading, onRemind: (who?: string) => setReminding({ who }) };
   return (
     <div className="home has-tabs" aria-label="Dwell">
       {tab === "today" && <Sky />}
       <main className="page" key={tab}>
         {(err || bad) && <p className="rm-err card pad" role="alert">{bad || err}</p>}
         {!props ? !err && <div className="rm-empty"><span className="rm-dot-pulse" /></div>
-          : tab === "today" ? <Today {...props} /> : tab === "rooms" ? <RoomsTab {...props} onJoin={onJoin} />
+          : tab === "today" ? <Today {...props} /> : tab === "rooms" ? <RoomsTab {...props} onJoin={onJoin} onFind={onFind} found={found} setFound={setFound} />
           : tab === "prayer" ? <PrayerTab {...props} /> : tab === "people" ? <PeopleTab {...props} /> : <You {...props} onSettings={onSettings} />}
         {!props && err && <button className="ss-secondary" onClick={onSettings}>Settings</button>}
       </main>
@@ -72,13 +73,13 @@ export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onSetti
       </nav>
       {reminding && <RemindSheet people={friends} first={reminding.who} tr={tr} onClose={() => setReminding(null)} />}
       {reading && <ReadSheet passage={reading.passage!} tr={tr} onClose={() => setReading(null)} onDone={() => onFinish(reading)} />}
-      {creating && <CreateSheet onClose={() => setCreating(false)} onMade={(r) => { setCreating(false); onOpen(r.id); }} />}
+      {creating && <CreateSheet open={creating === "public"} onClose={() => setCreating(false)} onMade={(r) => { setCreating(false); onOpen(r.id); }} />}
     </div>
   );
 }
 
 /* ───────────── today ───────────── */
-function Today({ d, uid, me, go, onOpen, onCreate, pray, onRemind, onRead, onFinish }: P) {
+function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, onRead, onFinish }: P) {
   const today = dayOf(Date.now()), week = d.events.filter((e) => e.t >= addDays(today, -6));
   const mine = d.events.filter((e) => e.who === uid && e.kind === "prayed"), open = d.rooms.filter((r) => !r.ended);
   const next = open.filter(later).sort((a, b) => later(a) - later(b))[0];
@@ -92,7 +93,7 @@ function Today({ d, uid, me, go, onOpen, onCreate, pray, onRemind, onRead, onFin
     <>
       <header className="top">
         <button className="top-me" onClick={() => go("you")} aria-label="You"><Avatar p={me} size={48} /></button>
-        <button className="chip big" onClick={onCreate}><PlusIcon size={20} /> New room</button>
+        <button className="chip big" onClick={() => onCreate()}><PlusIcon size={20} /> New room</button>
       </header>
       {!open.length ? <h1 className="say">Welcome, {me.name}<span>. Create a</span> <E>🏡</E>room <span>or join one with a</span> <E>🔑</E>code<span>.</span></h1> : <h1 className="say">
         <span>Today: </span>{mineToday ? <><E>🙏</E>You prayed for {n(mineToday, "request")}</> : <><E>🙏</E>{n(asks.length, "request")} to pray for</>}
@@ -122,7 +123,7 @@ function Today({ d, uid, me, go, onOpen, onCreate, pray, onRemind, onRead, onFin
           </> : <>
             <strong className="big">Your first room</strong>
             <p>Create one and share its code with people you know.</p>
-            <button className="ss-primary" onClick={onCreate}><PlusIcon size={20} /> Create a room</button>
+            <button className="ss-primary" onClick={() => onCreate()}><PlusIcon size={20} /> Create a room</button>
             <button className="link" onClick={() => go("rooms")}>I have a code</button>
           </>}
           <div className="ticks">
@@ -138,6 +139,10 @@ function Today({ d, uid, me, go, onOpen, onCreate, pray, onRemind, onRead, onFin
         <button className="card flame-row" onClick={() => go("you")}>
           <span className="flame-ic"><Flame size={32} fill="currentColor" /></span>
           <span>{s.now ? <strong>{n(s.now, "day")}</strong> : <strong className="off">Start a streak</strong>}<small>{s.now ? "Praying for someone, in a row" : "Pray for one request today"}</small></span><ChevronRight size={20} />
+        </button>
+        <button className="card flame-row" onClick={onDiscover}>
+          <span className="flame-ic find-ic"><Search size={32} /></span>
+          <span><strong className="off">Discover rooms</strong><small>Join a public Bible study or prayer</small></span><ChevronRight size={20} />
         </button>
         <button className="card flame-row" onClick={() => onRemind()}>
           <span className="flame-ic bell"><Bell size={32} fill="currentColor" /></span>
@@ -164,32 +169,35 @@ function RoomRows({ d, rooms, onOpen }: { d: Lately; rooms: Room[]; onOpen: (id:
     const who = d.members.filter((m) => m.room_id === r.id && d.people[m.user_id]);
     return <li key={r.id}><button className="row" onClick={() => onOpen(r.id)}>
       <span className={`row-pic em k-${r.kind}`} aria-hidden>{KIND_EM[r.kind]}</span>
-      <span className="row-main"><strong>{r.name}</strong><small><i className="dot" style={{ background: r.ended ? "var(--ink-3)" : later(r) ? "var(--c-orange)" : undefined }} />{r.ended ? "Ended" : later(r) ? `Starts ${when(r.starts_at!)}` : KINDS[r.kind].label}{r.locked && !r.ended ? " · Locked" : ""}</small></span>
+      <span className="row-main"><strong>{r.name}</strong><small><i className="dot" style={{ background: r.ended ? "var(--ink-3)" : later(r) ? "var(--c-orange)" : undefined }} />{r.ended ? "Ended" : later(r) ? `Starts ${when(r.starts_at!)}` : KINDS[r.kind].label}{r.is_public ? " · Public" : ""}{r.locked && !r.ended ? " · Locked" : ""}</small></span>
       <span className="faces">{who.slice(0, 3).map((m) => <Avatar key={m.user_id} p={d.people[m.user_id]} size={32} />)}</span><ChevronRight size={16} /></button></li>;
   })}</ul>;
 }
-function RoomsTab({ d, onOpen, onCreate, onJoin }: P & { onJoin: (code: string) => void }) {
-  const [show, setShow] = useState<"open" | "later" | "ended">("open");
+function RoomsTab({ d, onOpen, onCreate, onJoin, onFind, found, setFound }: P & { onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; found: boolean; setFound: (v: boolean) => void }) {
+  const [past, setPast] = useState(false);
   const [code, setCode] = useState("");
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const list = d.rooms.filter((r) => (show === "ended" ? r.ended : !r.ended && (show === "later" ? later(r) : !later(r))));
-  const open = d.rooms.filter((r) => !r.ended), up = open.filter(later).length;
+  const open = d.rooms.filter((r) => !r.ended && !later(r)), up = d.rooms.filter((r) => !r.ended && later(r)).sort((a, b) => later(a) - later(b)), ended = d.rooms.filter((r) => r.ended);
   return (
     <>
-      <header className="top"><h1>Rooms</h1><button className="round card-btn" onClick={onCreate} aria-label="Create a room"><PlusIcon size={20} /></button></header>
-      <div className="ss-seg">{([["open", "Open"], ["later", "Upcoming"], ["ended", "Ended"]] as const).map(([k, l]) => <button key={k} className={show === k ? "on" : ""} aria-pressed={show === k} onClick={() => setShow(k)}>{l}</button>)}</div>
-      <p className="say small"><E>🏡</E>{n(open.length - up, "room")} <span>open, and</span> <E>🕯️</E>{n(up, "room")} <span>starting later.</span></p>
-      <div className="deck">
-        <Card>{list.length ? <RoomRows d={d} rooms={list} onOpen={onOpen} /> : <p className="none">{show === "open" ? "No open rooms yet." : show === "later" ? "Nothing is planned." : "No rooms have ended."}</p>}
-          {show !== "ended" && <button className="ss-primary" onClick={onCreate}><PlusIcon size={20} /> Create a room</button>}</Card>
-        <Card title="Join with a code" icon="🔑">
-          <form className="rm-code" onSubmit={(e) => { e.preventDefault(); if (clean.length === 8) onJoin(clean); }}>
-            <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="8 letters and numbers" maxLength={12} aria-label="Room code" autoCapitalize="characters" spellCheck={false} />
-            <button type="submit" disabled={clean.length !== 8}>Join</button>
-          </form>
-          <small>Someone in the room can share it with you.</small>
-        </Card>
-      </div>
+      <header className="top"><h1>Rooms</h1><button className="round card-btn" onClick={() => onCreate(found)} aria-label="Create a room"><PlusIcon size={20} /></button></header>
+      <div className="ss-seg"><button className={found ? "" : "on"} aria-pressed={!found} onClick={() => setFound(false)}>Your rooms</button><button className={found ? "on" : ""} aria-pressed={found} onClick={() => setFound(true)}>Discover</button></div>
+      {found ? <Discover onFind={onFind} onOpen={onOpen} onCreate={() => onCreate(true)} /> : <>
+        <p className="say small"><E>🏡</E>{n(open.length, "room")} <span>open, and</span> <E>🕯️</E>{n(up.length, "room")} <span>starting later.</span></p>
+        <div className="deck">
+          <Card title="Open now" icon="🏡">{open.length ? <RoomRows d={d} rooms={open} onOpen={onOpen} /> : <p className="none">No open rooms yet.</p>}
+            <button className="ss-primary" onClick={() => onCreate()}><PlusIcon size={20} /> Create a room</button></Card>
+          {up.length > 0 && <Card title="Upcoming" icon="🕯️"><RoomRows d={d} rooms={up} onOpen={onOpen} /></Card>}
+          <Card title="Join with a code" icon="🔑">
+            <form className="rm-code" onSubmit={(e) => { e.preventDefault(); if (clean.length === 8) onJoin(clean); }}>
+              <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="8 letters and numbers" maxLength={12} aria-label="Room code" autoCapitalize="characters" spellCheck={false} />
+              <button type="submit" disabled={clean.length !== 8}>Join</button>
+            </form>
+            <small>Someone in the room can share it with you.</small>
+          </Card>
+          {ended.length > 0 && <Card title="Ended" icon="🍂" more={<button className="link" aria-expanded={past} onClick={() => setPast(!past)}>{past ? "Hide" : `Show ${ended.length}`}</button>}>{past && <RoomRows d={d} rooms={ended} onOpen={onOpen} />}</Card>}
+        </div>
+      </>}
     </>
   );
 }
@@ -258,13 +266,13 @@ function PeopleTab({ d, uid, onOpen, onRemind }: P) {
   const [all, setAll] = useState(false);
   const [who, setWho] = useState<string | null>(null);
   const today = dayOf(Date.now()), days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
-  const list = useMemo(() => Object.values(d.people).filter((p) => p.user_id !== uid && d.members.some((m) => m.user_id === p.user_id))
+  const list = useMemo(() => Object.values(d.people).filter((p) => d.friends.has(p.user_id))
     .map((p) => { const ev = d.events.filter((e) => e.who === p.user_id); return { p, ev, last: ev[0] as Event | undefined, week: ev.filter((e) => e.t >= addDays(dayOf(Date.now()), -6)) }; })
     .sort((a, b) => (b.last?.t ?? 0) - (a.last?.t ?? 0)), [d, uid]);
   const lately = list.filter((x) => x.last && x.last.t > Date.now() - 2 * DAY);
   const peak = Math.max(1, ...list.flatMap((x) => days.map((t) => x.week.filter((e) => dayOf(e.t) === t).length)));
   const chosen = list.find((x) => x.p.user_id === who);
-  if (!list.length) return <><header className="top"><h1>People</h1></header><Card><p className="none">People you share a room with show here. Invite someone to one of your rooms.</p></Card></>;
+  if (!list.length) return <><header className="top"><h1>People</h1></header><Card><p className="none">People you share a private room with show here. Invite someone to one of your rooms.</p></Card></>;
   return (
     <>
       <header className="top"><h1>People</h1><button className="chip big" onClick={() => onRemind()}><Bell size={20} /> Remind</button></header>

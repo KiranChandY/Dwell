@@ -1,6 +1,6 @@
 "use client";
 /**
- * Rooms: people meet to pray or study the Bible together: invite-only rooms with a chat, a prayer list,
+ * Rooms: people meet to pray or study the Bible together, in private or public rooms with a chat, a prayer list,
  * voice, and (for Bible study) a passage the host moves through while everyone follows.
  * Everything is checked by the database (supabase/migrations): who may read a room,
  * who may change it, and the safety screen (no contact details, links or money requests).
@@ -15,7 +15,8 @@ export const AVATARS = ["dove", "olive", "lamp", "fish", "anchor", "wheat", "mou
 export type AvatarKey = (typeof AVATARS)[number];
 export type Person = { user_id: string; name: string; avatar: AvatarKey; bio: string | null; look?: unknown };
 export type RoomKind = "prayer" | "study" | "quiet";
-export type Room = { id: string; code: string; name: string; kind: RoomKind; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string };
+export type Room = { id: string; code: string; name: string; kind: RoomKind; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string; /** anyone on Dwell can find and join it */ is_public?: boolean; about?: string | null };
+export type PublicRoom = { id: string; name: string; kind: RoomKind; about: string | null; host: string; host_name: string | null; host_avatar: AvatarKey | null; host_look: unknown; members: number; here: number; starts_at: string | null; joined: boolean };
 export type Member = { room_id: string; user_id: string; role: "host" | "member"; joined_at: string; muted?: boolean; speaker?: boolean };
 export type Message = { id: number; room_id: string; user_id: string; body: string; removed: boolean; created_at: string };
 export type Prayer = { id: number; room_id: string; author: string | null; body: string; created_at: string };
@@ -32,7 +33,7 @@ const db = () => { if (!supabase) throw new Error("Rooms are not available right
 /** the database's own message ("For everyone's safety, …") when it is one of ours; a plain one otherwise */
 export function why(e: unknown): string {
   const m = (e as { message?: string })?.message || "";
-  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak/i.test(m) ? m : "Something went wrong. Please try again.";
+  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak|line about/i.test(m) ? m : "Something went wrong. Please try again.";
 }
 const must = <T,>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
 
@@ -71,14 +72,19 @@ export async function saveMe(p: { name: string; avatar: AvatarKey; bio: string; 
 export async function myRooms(): Promise<Room[]> {
   return must(await db().from("dw_rooms").select("*").order("ended").order("created_at", { ascending: false }).limit(60)) as Room[];
 }
-export async function createRoom(name: string, kind: RoomKind, starts: Date | null): Promise<Room> {
-  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_starts: starts?.toISOString() ?? null })) as Room;
+export async function createRoom(name: string, kind: RoomKind, starts: Date | null, isPublic: boolean, about: string): Promise<Room> {
+  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_starts: starts?.toISOString() ?? null, p_public: isPublic, p_about: (isPublic && about.trim()) || null })) as Room;
 }
 export async function previewRoom(code: string): Promise<Preview | null> {
   const rows = must(await db().rpc("dw_room_preview", { p_code: code })) as Preview[];
   return rows?.[0] ?? null;
 }
 export async function joinRoom(code: string): Promise<string> { return must(await db().rpc("dw_join_room", { p_code: code })) as string; }
+/** public rooms, the ones with people in them first */
+export async function publicRooms(kind: RoomKind | null, search: string): Promise<PublicRoom[]> { return must(await db().rpc("dw_public_rooms", { p_kind: kind, p_search: search.trim() || null })) as PublicRoom[]; }
+export async function joinPublic(id: string): Promise<string> { return must(await db().rpc("dw_join_public", { p_room: id })) as string; }
+/** counts me among the people in a public room on Discover, for about two minutes; or takes me off */
+export function roomHere(id: string, on: boolean) { supabase?.rpc("dw_room_here", { p_room: id, p_on: on }).then(() => {}, () => {}); }
 export async function leaveRoom(id: string) { must(await db().rpc("dw_leave_room", { p_room: id })); }
 export async function setRoom(id: string, v: { passage?: string; locked?: boolean; ended?: boolean; name?: string }) {
   must(await db().rpc("dw_set_room", { p_room: id, p_passage: v.passage ?? null, p_locked: v.locked ?? null, p_ended: v.ended ?? null, p_name: v.name ?? null }));
@@ -156,8 +162,8 @@ export function useRoom(id: string | null, uid: string | null) {
     refresh();
     const s = supabase;
     let alive = true;
-    // table changes are filtered by the tables' own row-level security; presence carries only user ids
-    const c = s.channel(`room:${id}`, { config: { presence: { key: uid } } });
+    // private: only members can open it, or see who is here. Table changes are filtered by the tables' own row-level security; presence carries only user ids
+    const c = s.channel(`room:${id}`, { config: { private: true, presence: { key: uid } } });
     const f = `room_id=eq.${id}`;
     c.on("postgres_changes", { event: "*", schema: "public", table: "dw_rooms", filter: `id=eq.${id}` }, (e) => {
       if (e.new && (e.new as Room).id) setRoomState(e.new as Room);
@@ -181,7 +187,7 @@ export function useRoom(id: string | null, uid: string | null) {
         setMembers(list); loadPeople(list.map((x) => x.user_id));
       })
       .on("presence", { event: "sync" }, () => setHere(new Set(Object.keys(c.presenceState()))));
-    c.subscribe((status) => { if (alive && status === "SUBSCRIBED") c.track({ at: Date.now() }); });
+    s.realtime.setAuth().catch(() => {}).then(() => { if (alive) c.subscribe((status) => { if (alive && status === "SUBSCRIBED") c.track({ at: Date.now() }); }); });
     chan.current = c;
     // a safety net for anything missed while the phone slept
     const t = window.setInterval(refresh, 60000);
