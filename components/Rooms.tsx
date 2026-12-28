@@ -14,6 +14,7 @@ import { SignIn } from "./SignIn";
 import { Logo } from "./Logo";
 import Home, { Sky, type HomeTab } from "./Home";
 import AvatarMaker from "./AvatarMaker";
+import { Reports } from "./Reports";
 import RoomView, { ReportSheet } from "./Room";
 import { cleanLook, faceSrc, lookOf, PEOPLE, type Look } from "@/lib/avatar";
 import { BOOKS } from "@/lib/books.mjs";
@@ -118,7 +119,7 @@ const openAtlas = (ref: string) => { window.open(`${ATLAS}/#read/${ref}`, "_blan
 
 /* ───────────── the screen ───────────── */
 export default function Rooms({ code, clearCode, intent, clearIntent, onSettings, tr }: {
-  code: string | null; clearCode: () => void; intent?: "create" | "today" | null; clearIntent?: () => void;
+  code: string | null; clearCode: () => void; intent?: "create" | "today" | "reports" | null; clearIntent?: () => void;
   onSettings: () => void; tr: Translation;
 }) {
   const { ready, signedIn, uid, me } = useMe();
@@ -126,21 +127,23 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
   const [mini, setMini] = useState(false);                           // in a room, but looking at the rest of the app
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const [found, setFound] = useState<PublicRoom | null>(null);      // a public room, chosen on Discover
+  const [reports, setReports] = useState(false);
   const [tab, setTab] = useState<HomeTab>("today");
 
   // a link to a room ("#room/ABCD2345") opens its preview
   useEffect(() => { if (code) { setJoinCode(code.toUpperCase()); setMini(true); } }, [code]);
   // a tapped reminder opens Today, where the reminder is
-  useEffect(() => { if (intent) setMini(true); if (intent === "today") { setTab("today"); clearIntent?.(); } }, [intent]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (intent) setMini(true); if (intent === "today") { setTab("today"); clearIntent?.(); } if (intent === "reports") { setReports(true); clearIntent?.(); } }, [intent]); // eslint-disable-line react-hooks/exhaustive-deps
   const openRoom = (id: string | null) => { setRoomId(id); setMini(false); if (!id && /^#room\//.test(location.hash)) history.replaceState(null, "", location.pathname); };
 
   if (ready && signedIn && me && uid) return (
     <>
-      {(!roomId || mini) && <Home uid={uid} me={me} tr={tr} tab={tab} setTab={setTab} onOpen={openRoom} onJoin={setJoinCode} onFind={setFound} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />}
+      {(!roomId || mini) && <Home uid={uid} me={me} tr={tr} tab={tab} setTab={setTab} onOpen={openRoom} onJoin={setJoinCode} onFind={setFound} onReports={() => setReports(true)} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />}
       {roomId && <RoomView key={roomId} id={roomId} uid={uid} me={me} tr={tr} mini={mini} onMini={() => setMini(true)} onOpen={() => setMini(false)} onLeave={() => openRoom(null)} onFollow={openAtlas} />}
       {joinCode && (
         <JoinSheet code={joinCode} onClose={() => { setJoinCode(null); clearCode(); }} onIn={(id) => { setJoinCode(null); clearCode(); openRoom(id); }} />
       )}
+      {reports && <Reports onClose={() => setReports(false)} />}
       {found && <JoinSheet found={found} onClose={() => setFound(null)} onIn={(id) => { setFound(null); openRoom(id); }} />}
     </>
   );

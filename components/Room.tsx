@@ -24,7 +24,7 @@ import {
   type Person, type Room, type Prayer, type Message,
 } from "@/lib/rooms";
 
-const REASONS: [string, string][] = [
+export const REASONS: [string, string][] = [
   ["harassment", "Harassment or bullying"], ["scam", "Scam, money or contact requests"], ["inappropriate", "Inappropriate content"],
   ["false-teaching", "Misleading or harmful teaching"], ["minor-safety", "A child may be at risk"], ["other", "Something else"],
 ];
@@ -396,6 +396,7 @@ export function ReportSheet({ room, t, onClose, onSent }: { room: string; t: Tar
         {REASONS.map(([k, l]) => <button key={k} role="radio" aria-checked={reason === k} className={reason === k ? "on" : ""} onClick={() => setReason(k)}>{l}{reason === k && <Check size={20} />}</button>)}
       </div>
       <label className="rm-field"><span>Anything else we should know? (optional)</span><textarea value={note} maxLength={500} rows={3} onChange={(e) => setNote(e.target.value)} /></label>
+      <p className="ss-note">This goes to the people who look after Dwell, with your name{t.kind === "message" || t.kind === "prayer" ? " and a copy of what was written" : ""}. The person you report isn’t told.</p>
       {reason === "minor-safety" && <p className="ss-note">If a child is in danger right now, contact local emergency services.</p>}
       {err && <p className="rm-err" role="alert">{err}</p>}
       <button className="ss-primary" disabled={!reason || busy} onClick={send}>{busy ? "Sending…" : "Send report"}</button>

@@ -34,7 +34,7 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
     await signOut(); onClose();
   };
   const remove = async () => {
-    if (!confirm("Delete your Dwell account? Your character, messages and prayer requests are deleted, and rooms you host pass to someone else or end. This can’t be undone.")) return;
+    if (!confirm("Delete your Dwell account? Your character, messages and prayer requests are deleted, and rooms you host pass to someone else or end. If someone reported something you wrote, that report is kept. This can’t be undone.")) return;
     setBusy(true);
     try { const r = await supabase?.rpc("dw_delete_me"); if (r?.error) throw r.error; await signOut(); location.replace("/"); }
     catch { setMsg("Your account could not be deleted just now. Please try again."); setBusy(false); }

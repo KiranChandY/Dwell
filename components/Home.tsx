@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Avatar, CreateSheet, Sheet, when } from "./Rooms";
 import { Discover, KIND_EM } from "./Discover";
-import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, SquaresFour, UserIcon, Users, ArrowUp, ArrowFewer, Bell, Search, type Icon } from "./icons";
+import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, SquaresFour, UserIcon, Users, ArrowUp, ArrowFewer, Bell, Search, Flag, type Icon } from "./icons";
 import { RemindSheet, ReadSheet, RemindersSwitch, chapterName } from "./Remind";
 import { finish, type Reminder } from "@/lib/remind";
 import type { Translation } from "@/lib/passage";
@@ -31,8 +31,8 @@ const Legend = ({ none }: { none?: boolean }) => <ul className="legend">{KINDS_O
 
 type P = { d: Lately; uid: string; me: Person; go: (t: HomeTab) => void; onOpen: (id: string) => void; onCreate: (open?: boolean) => void; onDiscover: () => void; pray: (p: Prayer) => void; onRemind: (who?: string) => void; onRead: (r: Reminder) => void; onFinish: (r: Reminder) => void };
 
-export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onFind, onSettings, create, onCreateShown }: {
-  uid: string; me: Person; tr: Translation; tab: HomeTab; setTab: (t: HomeTab) => void; onOpen: (id: string) => void; onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void;
+export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onFind, onReports, onSettings, create, onCreateShown }: {
+  uid: string; me: Person; tr: Translation; tab: HomeTab; setTab: (t: HomeTab) => void; onOpen: (id: string) => void; onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; onReports: () => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void;
 }) {
   const { d, err, refresh } = useLately(uid);
   const [creating, setCreating] = useState<false | "private" | "public">(create ? "private" : false);
@@ -65,7 +65,7 @@ export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onFind,
         {(err || bad) && <p className="rm-err card pad" role="alert">{bad || err}</p>}
         {!props ? !err && <div className="rm-empty"><span className="rm-dot-pulse" /></div>
           : tab === "today" ? <Today {...props} /> : tab === "rooms" ? <RoomsTab {...props} onJoin={onJoin} onFind={onFind} found={found} setFound={setFound} />
-          : tab === "prayer" ? <PrayerTab {...props} /> : tab === "people" ? <PeopleTab {...props} /> : <You {...props} onSettings={onSettings} />}
+          : tab === "prayer" ? <PrayerTab {...props} /> : tab === "people" ? <PeopleTab {...props} /> : <You {...props} onReports={onReports} onSettings={onSettings} />}
         {!props && err && <button className="ss-secondary" onClick={onSettings}>Settings</button>}
       </main>
       <nav className="tabs glass" aria-label="Main">
@@ -298,7 +298,7 @@ function PeopleTab({ d, uid, onOpen, onRemind }: P) {
 }
 
 /* ───────────── you ───────────── */
-function You({ d, uid, me, go, onSettings }: P & { onSettings: () => void }) {
+function You({ d, uid, me, go, onReports, onSettings }: P & { onReports: () => void; onSettings: () => void }) {
   const s = streak(d.events, uid), today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid);
   const c = (k: Kind) => mine.filter((e) => e.kind === k).length, open = d.rooms.filter((r) => !r.ended);
   const met = new Set(d.members.map((m) => m.user_id)).size - 1;
@@ -317,6 +317,10 @@ function You({ d, uid, me, go, onSettings }: P & { onSettings: () => void }) {
         <h2>{me.name}</h2><p>{me.bio || "Add a short line in Settings"}</p>
       </section>
       <div className="deck">
+        {d.reports !== null && <button className="card flame-row wide" onClick={onReports}>
+          <span className="flame-ic flag-ic"><Flag size={32} /></span>
+          <span><strong className="off">Reports</strong><small>{d.reports ? `${n(d.reports, "report")} to read` : "Nothing to read"}</small></span><ChevronRight size={20} />
+        </button>}
         <Card title="Streak" icon="🔥">
           <div className="streak"><strong>{n(s.now, "day")}</strong><p>Praying for someone, in a row</p>
             <ol>{Array.from({ length: 7 }, (_, i) => { const t = addDays(today, i - 6), on = s.days.has(t); return <li key={t} className={on ? "on" : t === today ? "open" : ""}><Flame size={32} fill={on || t !== today ? "currentColor" : undefined} /><small>{new Date(t).toLocaleDateString([], { weekday: "short" })}</small></li>; })}</ol></div>

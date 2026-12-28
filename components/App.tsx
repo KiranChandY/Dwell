@@ -1,5 +1,5 @@
 "use client";
-/** Dwell: one screen. Your rooms (or sign in), a room when you open one, and Settings. Links: #room/CODE, #create, #reminder. */
+/** Dwell: one screen. Your rooms (or sign in), a room when you open one, and Settings. Links: #room/CODE, #create, #reminder, #reports. */
 import { useEffect, useState } from "react";
 import Rooms from "./Rooms";
 import Settings from "./Settings";
@@ -10,7 +10,7 @@ const codeFrom = (h: string) => /^#room\/([A-Za-z0-9]{8})$/.exec(h)?.[1]?.toUppe
 
 export default function App() {
   const [code, setCode] = useState<string | null>(null);
-  const [intent, setIntent] = useState<"create" | "today" | null>(null);
+  const [intent, setIntent] = useState<"create" | "today" | "reports" | null>(null);
   const [settings, setSettings] = useState(false);
   useLightSync();
   const [tr, setTrState] = useState<Translation>("web");
@@ -21,6 +21,7 @@ export default function App() {
       const c = codeFrom(h);
       if (c) setCode(c);
       else if (h === "#reminder") { setIntent("today"); history.replaceState(null, "", location.pathname); }
+      else if (h === "#reports") { setIntent("reports"); history.replaceState(null, "", location.pathname); }
       else if (h === "#create") { setIntent("create"); history.replaceState(null, "", location.pathname); }
     };
     read();
