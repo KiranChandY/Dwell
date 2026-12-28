@@ -1,4 +1,4 @@
-/* Dwell service worker: notifications (a room is starting, or a friend’s reminder), and a fast start.
+/* Dwell service worker: notifications (a room is starting, or a friend’s nudge), and a fast start.
    Pages go to the network first; Bible text is kept once fetched. Everything else goes straight to the network. */
 const BIBLE = "dw-bible-v1";
 self.addEventListener("install", () => self.skipWaiting());

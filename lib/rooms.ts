@@ -35,7 +35,7 @@ const db = () => { if (!supabase) throw new Error("Rooms are not available right
 /** the database's own message ("For everyone's safety, …") when it is one of ours; a plain one otherwise */
 export function why(e: unknown): string {
   const m = (e as { message?: string })?.message || "";
-  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak|report|account|look after|invite|line about|communit/i.test(m) ? m : "Something went wrong. Please try again.";
+  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak|report|account|look after|invite|line about|communit|nudge/i.test(m) ? m : "Something went wrong. Please try again.";
 }
 const must = <T,>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
 

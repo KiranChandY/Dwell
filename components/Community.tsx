@@ -6,7 +6,7 @@ import { Avatar, Sheet } from "./Rooms";
 import { RoomCard, cardOf } from "./RoomCard";
 import { InviteBox } from "./Invite";
 import { Prayers, ReportSheet, type Target } from "./Room";
-import { Bell, ChevronLeft, ChevronRight, DoorOpen, Flag, LockIcon, LockOpen, MoreHorizontal, PlusIcon, Prohibit, ShareIos, SignOut, Trash2 } from "./icons";
+import { Bell, ChevronLeft, ChevronRight, DoorOpen, Flag, HandWaving, LockIcon, LockOpen, MoreHorizontal, PlusIcon, Prohibit, ShareIos, SignOut, Trash2 } from "./icons";
 import type { Lately } from "@/lib/activity";
 import { setReminders } from "@/lib/remind";
 import { KINDS, block, blocked, createGroup, leaveRoom, removeMember, removePrayer, roomNotify, setRoom, setRoomNotify, useRoom, why, type Room } from "@/lib/rooms";
@@ -14,7 +14,7 @@ import { KINDS, block, blocked, createGroup, leaveRoom, removeMember, removePray
 export const GROUP_EM = "⛪";
 const people = (x: number) => `${x} ${x === 1 ? "person" : "people"}`;
 
-export default function Community({ id, uid, d, onBack, onEnter, onStart }: { id: string; uid: string; d: Lately; onBack: () => void; onEnter: (id: string) => void; onStart: () => void }) {
+export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudge }: { id: string; uid: string; d: Lately; onBack: () => void; onEnter: (id: string) => void; onStart: () => void; onNudge: (who: string) => void }) {
   const R = useRoom(id, uid), room = R.room;
   const [sheet, setSheet] = useState<null | "share" | "menu">(null);
   const [act, setAct] = useState<Target | null>(null), [reporting, setReporting] = useState<Target | null>(null);
@@ -74,6 +74,7 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart }: { id
       {act && <Sheet title={act.kind === "person" ? name(who) : "Prayer request"} onClose={close}>
         {act.kind === "person" && <div className="live-who"><Avatar p={who ? R.people[who] : null} size={80} /><p>{who === room.host ? "Leader" : "Member"}{who && R.people[who]?.bio && <small>{R.people[who].bio}</small>}</p></div>}
         <div className="rm-menu">
+          {act.kind === "person" && who && d.friends.has(who) && <button className="pf-row" onClick={() => { close(); onNudge(who); }}><HandWaving size={20} /><span><strong>Nudge {name(who)}</strong><small>To pray, read or meet for 5 minutes</small></span></button>}
           {act.kind === "prayer" && (mine || isHost) && <button className="pf-row danger" onClick={() => { const p = act.p.id; close(); tryDo(() => removePrayer(p), "Removed"); }}><Trash2 size={20} /><span><strong>{mine ? "Remove" : "Remove for everyone"}</strong>{!mine && <small>As leader</small>}</span></button>}
           {!mine && <button className="pf-row" onClick={() => { setReporting(act); close(); }}><Flag size={20} /><span><strong>Report</strong><small>Our team reviews every report</small></span></button>}
           {!mine && who && <button className="pf-row" onClick={() => { block(who); setReminders(who, false).catch(() => {}); close(); say(`${name(who)} is blocked. You won’t hear them or see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their voice, messages and requests on this device</small></span></button>}
