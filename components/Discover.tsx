@@ -10,7 +10,7 @@ const people = (x: number) => `${x} ${x === 1 ? "person" : "people"}`;
 export const soon = (r: { starts_at: string | null }) => !!r.starts_at && new Date(r.starts_at).getTime() > Date.now();
 
 export function Discover({ onFind, onOpen, onCreate }: { onFind: (r: PublicRoom) => void; onOpen: (id: string) => void; onCreate: () => void }) {
-  const [kind, setKind] = useState<RoomKind | null>(null);
+  const [kind, setKind] = useState<RoomKind | "group" | null>(null);
   const [q, setQ] = useState("");
   const [list, setList] = useState<PublicRoom[] | null>(null);
   const [err, setErr] = useState("");
@@ -22,9 +22,10 @@ export function Discover({ onFind, onOpen, onCreate }: { onFind: (r: PublicRoom)
   }, [kind, q]);
   return (
     <>
-      <label className="find"><Search size={20} /><input type="search" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} placeholder="Search rooms and hosts" aria-label="Search public rooms" /></label>
+      <label className="find"><Search size={20} /><input type="search" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} placeholder="Search communities and rooms" aria-label="Search public rooms" /></label>
       <div className="picks" role="group" aria-label="Kind of room">
         <button className={`chip${kind ? "" : " on"}`} aria-pressed={!kind} onClick={() => setKind(null)}>All</button>
+        <button className={`chip${kind === "group" ? " on" : ""}`} aria-pressed={kind === "group"} onClick={() => setKind("group")}><span className="em" aria-hidden>⛪</span>Communities</button>
         {(["study", "prayer", "quiet"] as const).map((k) => <button key={k} className={`chip${kind === k ? " on" : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}><span className="em" aria-hidden>{KIND_EM[k]}</span>{KINDS[k].label}</button>)}
       </div>
       {err && <p className="rm-err card pad" role="alert">{err}</p>}
@@ -32,17 +33,17 @@ export function Discover({ onFind, onOpen, onCreate }: { onFind: (r: PublicRoom)
         <div className="deck">
           {list.map((r) => (
             <section key={r.id} className="card pub">
-              <span className={`pub-pic em k-${r.kind}`} aria-hidden>{KIND_EM[r.kind]}</span>
+              <span className={`pub-pic em${r.is_group ? "" : ` k-${r.kind}`}`} aria-hidden>{r.is_group ? "⛪" : KIND_EM[r.kind]}</span>
               <div>
                 <h2>{r.name}</h2>
-                <small><i className="dot" style={{ background: r.here ? undefined : soon(r) ? "var(--c-orange)" : "var(--ink-3)" }} />{r.here ? `${r.here} here now` : soon(r) ? `Starts ${when(r.starts_at!)}` : "No one here right now"}</small>
+                <small><i className="dot" style={{ background: r.here ? undefined : soon(r) ? "var(--c-orange)" : "var(--ink-3)" }} />{r.here ? `${r.here} ${r.is_group ? "in a room" : "here"} now` : soon(r) ? `Starts ${when(r.starts_at!)}` : r.is_group ? "Community" : "No one here right now"}</small>
                 {r.about && <p>{r.about}</p>}
-                <small className="pub-host"><Avatar p={{ avatar: r.host_avatar ?? "dove", look: r.host_look }} size={24} /><span>{r.host_name ?? "Someone"} hosts · {people(r.members)}</span></small>
+                <small className="pub-host"><Avatar p={{ avatar: r.host_avatar ?? "dove", look: r.host_look }} size={24} /><span>{r.host_name ?? "Someone"} {r.is_group ? "leads" : "hosts"} · {people(r.members)}</span></small>
               </div>
-              {r.joined ? <button className="ss-secondary" onClick={() => onOpen(r.id)}>Open the room</button> : <button className="ss-primary" onClick={() => onFind(r)}>Join</button>}
+              {r.joined ? <button className="ss-secondary" onClick={() => onOpen(r.id)}>Open</button> : <button className="ss-primary" onClick={() => onFind(r)}>Join</button>}
             </section>
           ))}
-          {!list.length && <section className="card"><p className="none">{q || kind ? "No public rooms match that." : "No public rooms yet. Start one, and anyone on Dwell can find it here."}</p></section>}
+          {!list.length && <section className="card"><p className="none">{q || kind ? "Nothing public matches that." : "Nothing public yet. Start a room, and anyone on Dwell can find it here."}</p></section>}
           <section className="card wide"><button className="ss-secondary" onClick={onCreate}><PlusIcon size={20} /> Start a public room</button></section>
         </div>
       )}

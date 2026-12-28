@@ -16,6 +16,7 @@ import Home, { Sky, type HomeTab } from "./Home";
 import AvatarMaker from "./AvatarMaker";
 import { Reports } from "./Reports";
 import { HomeScreenHint, InviteBox } from "./Invite";
+import { GROUP_EM } from "./Community";
 import RoomView, { ReportSheet } from "./Room";
 import { cleanLook, faceSrc, lookOf, PEOPLE, type Look } from "@/lib/avatar";
 import { BOOKS } from "@/lib/books.mjs";
@@ -127,6 +128,7 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
   const [mini, setMini] = useState(false);                           // in a room, but looking at the rest of the app
   const [joinCode, setJoinCode] = useState<string | null>(null);
   const [found, setFound] = useState<PublicRoom | null>(null);      // a public room, chosen on Discover
+  const [group, setGroup] = useState<string | null>(null);           // the community being looked at
   const [reports, setReports] = useState(false);
   const [tab, setTab] = useState<HomeTab>("today");
 
@@ -136,15 +138,19 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
   useEffect(() => { if (intent) setMini(true); if (intent === "today") { setTab("today"); clearIntent?.(); } if (intent === "reports") { setReports(true); clearIntent?.(); } }, [intent]); // eslint-disable-line react-hooks/exhaustive-deps
   const openRoom = (id: string | null) => { setRoomId(id); setMini(false); if (!id && /^#room\//.test(location.hash)) history.replaceState(null, "", location.pathname); };
 
+  // looking at a community leaves you in the room you are in
+  const openGroup = (id: string) => { setGroup(id); setTab("rooms"); setMini(true); if (/^#room\//.test(location.hash)) history.replaceState(null, "", location.pathname); };
+  const enter = (id: string, isGroup?: boolean) => (isGroup ? openGroup(id) : openRoom(id));
+
   if (ready && signedIn && me && uid) return (
     <>
-      {(!roomId || mini) && <Home uid={uid} me={me} tr={tr} tab={tab} setTab={setTab} onOpen={openRoom} onJoin={setJoinCode} onFind={setFound} onReports={() => setReports(true)} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />}
-      {roomId && <RoomView key={roomId} id={roomId} uid={uid} me={me} tr={tr} mini={mini} onMini={() => setMini(true)} onOpen={() => setMini(false)} onLeave={() => openRoom(null)} onFollow={openAtlas} />}
+      {(!roomId || mini) && <Home uid={uid} me={me} tr={tr} tab={tab} setTab={setTab} group={group} setGroup={(id) => (id ? openGroup(id) : setGroup(null))} onOpen={openRoom} onJoin={setJoinCode} onFind={setFound} onReports={() => setReports(true)} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />}
+      {roomId && <RoomView key={roomId} id={roomId} uid={uid} me={me} tr={tr} mini={mini} onMini={() => setMini(true)} onOpen={() => setMini(false)} onLeave={() => openRoom(null)} onFollow={openAtlas} onGroup={(g) => { setRoomId(null); openGroup(g); }} />}
       {joinCode && (
-        <JoinSheet code={joinCode} onClose={() => { setJoinCode(null); clearCode(); }} onIn={(id) => { setJoinCode(null); clearCode(); openRoom(id); }} />
+        <JoinSheet code={joinCode} onClose={() => { setJoinCode(null); clearCode(); }} onIn={(id, g) => { setJoinCode(null); clearCode(); enter(id, g); }} />
       )}
       {reports && <Reports onClose={() => setReports(false)} />}
-      {found && <JoinSheet found={found} onClose={() => setFound(null)} onIn={(id) => { setFound(null); openRoom(id); }} />}
+      {found && <JoinSheet found={found} onClose={() => setFound(null)} onIn={(id, g) => { setFound(null); enter(id, g); }} />}
     </>
   );
   // "Create a room" from a shortcut opens the room maker once you are signed in and have a character
@@ -154,12 +160,12 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
       <main className="page door">
         <header className="top"><Logo />{ready && signedIn && <button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button>}</header>
         {!ready ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : !signedIn ? <>
-          <h1 className="say">{joinCode ? <>You’re invited to a room <span className="em" aria-hidden>💌</span><span> Come in as a guest, or sign in, to join.</span></> : <>Pray <span className="em" aria-hidden>🙏</span> and read the Bible <span className="em" aria-hidden>📖</span> together<span>, in small live rooms.</span></>}</h1>
+          <h1 className="say">{joinCode ? <>You’re invited <span className="em" aria-hidden>💌</span><span> Come in as a guest, or sign in, to join.</span></> : <>Pray <span className="em" aria-hidden>🙏</span> and read the Bible <span className="em" aria-hidden>📖</span> together<span>, in live rooms with your church, small group or family.</span></>}</h1>
           {joinCode && <HomeScreenHint code={joinCode} />}
           <div className="deck">
             <section className="card scene"><DoorPicture /><p><strong>Listen, or ask to speak</strong><small>Someone leads, others join in, and everyone follows the same verse.</small></p></section>
             <section className="card"><h2>Come in</h2><SignIn /></section>
-            <section className="card wide"><ul className="rows">{([["🙏", "Pray for each other", "Share a request, and see when someone has prayed for you."], ["📖", "Read together", "The host leads, and the passage changes on every screen."], ["🔒", "Private or public", "Keep a room to people you invite, or open it to anyone on Dwell. No private messages, links or money requests."]] as const).map(([e, t, x]) => (
+            <section className="card wide"><ul className="rows">{([["🙏", "Pray for each other", "Share a request, and see when someone has prayed for you."], ["📖", "Read together", "The host leads, and the passage changes on every screen."], ["⛪", "Bring your community", "Invite people once, and they can join every room you open together. No private messages, links or money requests."]] as const).map(([e, t, x]) => (
               <li key={t} className="row"><span className="row-em em" aria-hidden>{e}</span><span className="row-main wrap"><strong>{t}</strong><small>{x}</small></span></li>))}</ul></section>
           </div>
         </> : <>
@@ -182,47 +188,46 @@ function DoorPicture() {
 }
 
 /* ───────────── create, join ───────────── */
-export function CreateSheet({ open = false, onClose, onMade }: { open?: boolean; onClose: () => void; onMade: (r: Room) => void }) {
+export function CreateSheet({ me, groups, first, onClose, onMade }: { me: Person; /** communities I can open a room in */ groups: Room[]; /** who it is for to begin with: a community's id, or */ first: string | "invite" | "anyone"; onClose: () => void; onMade: (r: Room) => void }) {
   const [name, setName] = useState("");
-  const [kind, setKind] = useState<RoomKind>(open ? "study" : "prayer");
-  const [pub, setPub] = useState(open);
+  const [to, setTo] = useState(first), pub = to === "anyone", group = groups.find((g) => g.id === to);
+  const [kind, setKind] = useState<RoomKind>(pub ? "study" : "prayer");
   const [about, setAbout] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [made, setMade] = useState<Room | null>(null);
-  const ok = name.trim().length >= 2;
+  const plain = `${KINDS[kind].label} with ${me.name}`, typed = name.trim();
   const go = async () => {
     setBusy(true); setErr("");
-    try { setMade(await createRoom(name.trim(), kind, pub, about)); } catch (e) { setErr(why(e)); } finally { setBusy(false); }
+    try { const r = await createRoom(typed || plain, kind, pub, about, group?.id ?? null); if (group) onMade(r); else setMade(r); } catch (e) { setErr(why(e)); } finally { setBusy(false); }
   };
   if (made) return <Sheet title="Your room is ready" onClose={() => onMade(made)}><InviteBox room={made} /><button className="ss-primary" onClick={() => onMade(made)}>Go to the room</button></Sheet>;
+  const who: [string, string, string, string][] = [...groups.map((g) => [g.id, GROUP_EM, g.name, "Everyone in it can join"] as [string, string, string, string]), ["invite", "💌", "People I invite", "With a link, or friends on Dwell"], ["anyone", "🌍", "Anyone on Dwell", "It shows on Discover"]];
   return (
-    <Sheet title="Create a room" onClose={onClose}>
-      <label className="rm-field"><span>Room name</span>
-        <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={pub ? "e.g. Reading John together" : "e.g. Tuesday prayer with the family"} autoFocus /></label>
-      <div className="rm-field"><span>Who can join</span>
-        <div className="ss-seg"><button className={!pub ? "on" : ""} aria-pressed={!pub} onClick={() => setPub(false)}>People I invite</button><button className={pub ? "on" : ""} aria-pressed={pub} onClick={() => setPub(true)}>Anyone on Dwell</button></div>
-        {pub && <p className="ss-note">It shows on Discover with your name and character. Anyone can join and read what’s shared in it. You can’t change this later, but you can lock or end the room.</p>}
+    <Sheet title="Start a room" onClose={onClose}>
+      <div className="rm-field"><span>Who is it for?</span>
+        <div className="rm-kinds who" role="radiogroup" aria-label="Who is it for?">
+          {who.map(([k, em, l, sub]) => <button key={k} role="radio" aria-checked={to === k} className={to === k ? "on" : ""} onClick={() => setTo(k)}><span className="em" aria-hidden>{em}</span><strong>{l}</strong><small>{sub}</small></button>)}
+        </div>
+        {(pub || group?.is_public) && <p className="ss-note">{pub ? "Your name and character show with it. Anyone can join and read what’s shared in it." : "This community is public, so anyone who joins it can come in and read what’s shared."}</p>}
       </div>
-      {pub && <label className="rm-field"><span>What will you do together? <em>{about.length}/140</em></span>
-        <textarea value={about} maxLength={140} rows={2} onChange={(e) => setAbout(e.target.value)} placeholder="e.g. A chapter of John each evening. New readers welcome." /></label>}
-      <div className="rm-field"><span>What is it for?</span>
-        <div className="rm-kinds">
-          {(Object.keys(KINDS) as RoomKind[]).map((k) => {
-            const I = KIND_ICON[k];
-            return <button key={k} className={kind === k ? "on" : ""} onClick={() => setKind(k)} aria-pressed={kind === k}>
-              <I size={20} /><strong>{KINDS[k].label}</strong><small>{KINDS[k].sub}</small></button>;
-          })}
+      <div className="rm-field"><span>What will you do?</span>
+        <div className="picks in" role="group" aria-label="What will you do?">
+          {(Object.keys(KINDS) as RoomKind[]).map((k) => { const I = KIND_ICON[k]; return <button key={k} className={`chip${kind === k ? " on" : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}><I size={16} />{KINDS[k].label}</button>; })}
         </div>
       </div>
+      <label className="rm-field"><span>Name (optional)</span>
+        <input value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={plain} /></label>
+      {pub && <label className="rm-field"><span>About it (optional) <em>{about.length}/140</em></span>
+        <textarea value={about} maxLength={140} rows={2} onChange={(e) => setAbout(e.target.value)} placeholder="e.g. A chapter of John. New readers welcome." /></label>}
       {err && <p className="rm-err" role="alert">{err}</p>}
-      <button className="ss-primary" disabled={!ok || busy} onClick={go}>{busy ? "Creating…" : "Create room"}</button>
+      <button className="ss-primary" disabled={typed.length === 1 || busy} onClick={go}>{busy ? "Starting…" : "Start room"}</button>
+      <p className="ss-note">The room closes by itself a few minutes after everyone has left.</p>
     </Sheet>
   );
 }
 
-
-function JoinSheet({ code, found, onClose, onIn }: { code?: string; /** a public room, instead of a link */ found?: PublicRoom; onClose: () => void; onIn: (id: string) => void }) {
+function JoinSheet({ code, found, onClose, onIn }: { code?: string; /** a public room, instead of a link */ found?: PublicRoom; onClose: () => void; onIn: (id: string, isGroup?: boolean) => void }) {
   const [p, setP] = useState<Preview | null | undefined>(found ? { ...found, locked: false, ended: false } : undefined);
   const [reporting, setReporting] = useState(false);
   const [sent, setSent] = useState(false);
@@ -230,34 +235,34 @@ function JoinSheet({ code, found, onClose, onIn }: { code?: string; /** a public
   const [err, setErr] = useState("");
   useEffect(() => { if (code) previewRoom(code).then(setP).catch(() => setP(null)); }, [code]);
   // already in it (for example, opened from a notification): go straight in
-  useEffect(() => { if (p?.joined) onIn(p.id); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (p?.joined) onIn(p.id, p.is_group); }, [p]); // eslint-disable-line react-hooks/exhaustive-deps
   const join = async () => {
-    if (p?.joined) { onIn(p.id); return; }
+    if (p?.joined) { onIn(p.id, p.is_group); return; }
     setBusy(true); setErr("");
-    try { onIn(await (found ? joinPublic(found.id) : joinRoom(code!))); } catch (e) { setErr(why(e)); } finally { setBusy(false); }
+    try { onIn(await (found ? joinPublic(found.id) : joinRoom(code!)), p?.is_group); } catch (e) { setErr(why(e)); } finally { setBusy(false); }
   };
-  const I = p ? KIND_ICON[p.kind] : HandsPraying;
+  const I = p ? KIND_ICON[p.kind] : HandsPraying, what = p?.is_group ? "community" : "room", into = p?.group_name && !p.in_group ? p.group_name : null;
   if (reporting && p) return <ReportSheet room={p.id} t={{ kind: "room" }} onClose={() => setReporting(false)} onSent={() => { setReporting(false); setSent(true); }} />;
   return (
-    <Sheet title={found ? "Public room" : "Join a room"} onClose={onClose}>
+    <Sheet title={!p ? "Invite" : found ? `Public ${what}` : `Join a ${what}`} onClose={onClose}>
       {p === undefined ? <div className="rm-empty"><span className="rm-dot-pulse" /></div>
         : p === null ? <p className="rm-muted">This invite link doesn’t work any more. Ask for a new one.</p>
         : (
           <>
             <div className="rm-preview">
-              <span className={`rm-kind big k-${p.kind}`}><I size={24} /></span>
+              {p.is_group ? <span className="row-pic em" aria-hidden>{GROUP_EM}</span> : <span className={`rm-kind big k-${p.kind}`}><I size={24} /></span>}
               <strong>{p.name}</strong>
-              <small>{KINDS[p.kind].label} · hosted by {p.host_name ?? "someone"} · {p.members} {p.members === 1 ? "person" : "people"}</small>
+              <small>{p.is_group ? "Community · led by" : `${KINDS[p.kind].label}${p.group_name ? ` in ${p.group_name}` : ""} · hosted by`} {p.host_name ?? "someone"} · {p.members} {p.members === 1 ? "person" : "people"}</small>
               {p.starts_at && new Date(p.starts_at) > new Date() && <small><CalendarBlank size={16} /> Starts {when(p.starts_at)}</small>}
-              {found?.about && <p>{found.about}</p>}
+              {p.about && <p>{p.about}</p>}
             </div>
-            {p.ended ? <p className="rm-muted">This room has ended.</p>
-              : p.locked && !p.joined ? <p className="rm-muted">The host has locked this room. No one new can join right now.</p>
-              : <p className="ss-note">People in the room will see your name, character and short line.{found && " It’s open to anyone, so be careful what you share. You join listening, and can ask to speak."}</p>}
+            {p.ended ? <p className="rm-muted">This {what} has {p.is_group ? "closed" : "ended"}.</p>
+              : p.locked && !p.joined ? <p className="rm-muted">{p.is_group ? "The leader" : "The host"} has locked this {what}. No one new can join right now.</p>
+              : <p className="ss-note">{into ? `This room belongs to ${into}, so joining it adds you to the community too. ` : ""}People in the {into ? "community" : what} will see your name, character and short line.{found && ` It’s open to anyone, so be careful what you share.${p.is_group ? "" : " You join listening, and can ask to speak."}`}</p>}
             {err && <p className="rm-err" role="alert">{err}</p>}
-            <button className="ss-primary" disabled={busy || p.ended || (p.locked && !p.joined)} onClick={join}>{p.joined ? "Open the room" : busy ? "Joining…" : "Join"}</button>
+            <button className="ss-primary" disabled={busy || p.ended || (p.locked && !p.joined)} onClick={join}>{p.joined ? `Open the ${what}` : busy ? "Joining…" : "Join"}</button>
             {code && !p.joined && <HomeScreenHint code={code} />}
-            {found && (sent ? <p className="ss-note" role="status">Thank you. Your report was sent.</p> : <button className="link" onClick={() => setReporting(true)}>Report this room</button>)}
+            {found && (sent ? <p className="ss-note" role="status">Thank you. Your report was sent.</p> : <button className="link" onClick={() => setReporting(true)}>Report this {what}</button>)}
           </>
         )}
     </Sheet>

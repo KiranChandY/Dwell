@@ -15,13 +15,15 @@ export const AVATARS = ["dove", "olive", "lamp", "fish", "anchor", "wheat", "mou
 export type AvatarKey = (typeof AVATARS)[number];
 export type Person = { user_id: string; name: string; avatar: AvatarKey; bio: string | null; look?: unknown };
 export type RoomKind = "prayer" | "study" | "quiet";
-export type Room = { id: string; code: string; name: string; kind: RoomKind; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string; /** anyone on Dwell can find and join it */ is_public?: boolean; about?: string | null };
-export type PublicRoom = { id: string; name: string; kind: RoomKind; about: string | null; host: string; host_name: string | null; host_avatar: AvatarKey | null; host_look: unknown; members: number; here: number; starts_at: string | null; joined: boolean };
+export type Room = { id: string; code: string; name: string; kind: RoomKind; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string; /** anyone on Dwell can find and join it */ is_public?: boolean; about?: string | null; /** a community: lasts, holds people and prayer requests, has no voice or chat of its own */ is_group?: boolean; /** the community this room is in */ group_id?: string | null; /** closes by itself a while after everyone has left */ quick?: boolean };
+export type PublicRoom = { id: string; name: string; kind: RoomKind; about: string | null; host: string; host_name: string | null; host_avatar: AvatarKey | null; host_look: unknown; members: number; here: number; starts_at: string | null; joined: boolean; is_group?: boolean };
+/** an open room in one of my communities, joined or not */
+export type GroupRoom = { id: string; name: string; kind: RoomKind; group_id: string; host: string; locked: boolean; created_at: string; joined: boolean; here: string[] };
 export type Member = { room_id: string; user_id: string; role: "host" | "member"; joined_at: string; muted?: boolean; speaker?: boolean };
 export type Message = { id: number; room_id: string; user_id: string; body: string; removed: boolean; created_at: string };
 export type Prayer = { id: number; room_id: string; author: string | null; body: string; created_at: string };
 export type Prayed = { prayer_id: number; user_id: string; room_id: string };
-export type Preview = { id: string; name: string; kind: RoomKind; host_name: string | null; members: number; starts_at: string | null; locked: boolean; ended: boolean; joined: boolean };
+export type Preview = { id: string; name: string; kind: RoomKind; host_name: string | null; members: number; starts_at: string | null; locked: boolean; ended: boolean; joined: boolean; is_group?: boolean; about?: string | null; group_name?: string | null; in_group?: boolean };
 
 export const KINDS: Record<RoomKind, { label: string; sub: string }> = {
   prayer: { label: "Prayer", sub: "Share requests and pray for each other" },
@@ -33,7 +35,7 @@ const db = () => { if (!supabase) throw new Error("Rooms are not available right
 /** the database's own message ("For everyone's safety, …") when it is one of ours; a plain one otherwise */
 export function why(e: unknown): string {
   const m = (e as { message?: string })?.message || "";
-  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak|report|account|look after|invite|line about/i.test(m) ? m : "Something went wrong. Please try again.";
+  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak|report|account|look after|invite|line about|communit/i.test(m) ? m : "Something went wrong. Please try again.";
 }
 const must = <T,>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
 
@@ -72,16 +74,27 @@ export async function saveMe(p: { name: string; avatar: AvatarKey; bio: string; 
 export async function myRooms(): Promise<Room[]> {
   return must(await db().from("dw_rooms").select("*").order("ended").order("created_at", { ascending: false }).limit(60)) as Room[];
 }
-export async function createRoom(name: string, kind: RoomKind, isPublic: boolean, about: string): Promise<Room> {
-  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_public: isPublic, p_about: (isPublic && about.trim()) || null })) as Room;
+/** a quick room: it closes by itself after everyone has left. In a community, or on its own. */
+export async function createRoom(name: string, kind: RoomKind, isPublic: boolean, about: string, group: string | null): Promise<Room> {
+  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_public: isPublic, p_about: (isPublic && about.trim()) || null, p_group: group, p_quick: true })) as Room;
 }
+export async function createGroup(name: string, isPublic: boolean, about: string): Promise<Room> {
+  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: "prayer", p_public: isPublic, p_about: about.trim() || null, p_is_group: true })) as Room;
+}
+/** the open rooms in my communities, with who is in each now */
+export async function groupRooms(): Promise<GroupRoom[]> { return must(await db().rpc("dw_group_rooms")) as GroupRoom[]; }
+/** into a room of a community I'm in, no invite needed */
+export async function joinInGroup(id: string): Promise<string> { return must(await db().rpc("dw_join_in_group", { p_room: id })) as string; }
+export async function endInGroup(id: string) { must(await db().rpc("dw_end_in_group", { p_room: id })); }
+/** a room from before becomes a community, keeping its people, requests and link */
+export async function makeGroup(id: string) { must(await db().rpc("dw_make_group", { p_room: id })); }
 export async function previewRoom(code: string): Promise<Preview | null> {
   const rows = must(await db().rpc("dw_room_preview", { p_code: code })) as Preview[];
   return rows?.[0] ?? null;
 }
 export async function joinRoom(code: string): Promise<string> { return must(await db().rpc("dw_join_room", { p_code: code })) as string; }
 /** public rooms, the ones with people in them first */
-export async function publicRooms(kind: RoomKind | null, search: string): Promise<PublicRoom[]> { return must(await db().rpc("dw_public_rooms", { p_kind: kind, p_search: search.trim() || null })) as PublicRoom[]; }
+export async function publicRooms(kind: RoomKind | "group" | null, search: string): Promise<PublicRoom[]> { return must(await db().rpc("dw_public_rooms", { p_kind: kind, p_search: search.trim() || null })) as PublicRoom[]; }
 export async function joinPublic(id: string): Promise<string> { return must(await db().rpc("dw_join_public", { p_room: id })) as string; }
 /** counts me among the people in a public room on Discover, for about two minutes; or takes me off */
 export function roomHere(id: string, on: boolean) { supabase?.rpc("dw_room_here", { p_room: id, p_on: on }).then(() => {}, () => {}); }
@@ -121,7 +134,7 @@ export function block(uid: string) { const s = blocked(); s.add(uid); try { loca
 
 /**
  * One room, live: the room, its members (with their profiles), the chat, the prayer list and who prayed,
- * and who is here right now. Updates arrive over Supabase Realtime; a missed update is caught on the next refresh.
+ * and who is here right now. A room in a community shows the community's prayer list, so requests outlast the room. Updates arrive over Supabase Realtime; a missed update is caught on the next refresh.
  */
 export function useRoom(id: string | null, uid: string | null) {
   const [room, setRoomState] = useState<Room | null>(null);
@@ -133,7 +146,9 @@ export function useRoom(id: string | null, uid: string | null) {
   const [mine, setMine] = useState<Set<number>>(new Set());
   const [here, setHere] = useState<Set<string>>(new Set());
   const [gone, setGone] = useState(false);   // removed from the room, or the room is no longer visible
+  const [group, setGroup] = useState<{ id: string; name: string; host: string } | null>(null); // the community this room is in
   const chan = useRef<RealtimeChannel | null>(null);
+  const list = useRef<string | null>(null);     // whose prayer list: the community's, or the room's own
 
   const loadPeople = useCallback(async (ids: string[]) => {
     if (!ids.length || !supabase) return;
@@ -142,14 +157,14 @@ export function useRoom(id: string | null, uid: string | null) {
   }, []);
   const refresh = useCallback(async () => {
     if (!id || !supabase) return;
-    const s = supabase;
+    const s = supabase, pid = list.current ?? id;
     const [r, m, msg, pr, pd, my] = await Promise.all([
       s.from("dw_rooms").select("*").eq("id", id).maybeSingle(),
       s.from("dw_room_members").select("*").eq("room_id", id),
       s.from("dw_room_messages").select("*").eq("room_id", id).order("id", { ascending: false }).limit(200),
-      s.from("dw_prayers").select("id,room_id,author,body,created_at").eq("room_id", id).order("id", { ascending: false }).limit(200),
-      s.from("dw_prayed").select("prayer_id,user_id,room_id").eq("room_id", id),
-      s.rpc("dw_my_prayers", { p_room: id }),
+      s.from("dw_prayers").select("id,room_id,author,body,created_at").eq("room_id", pid).order("id", { ascending: false }).limit(200),
+      s.from("dw_prayed").select("prayer_id,user_id,room_id").eq("room_id", pid),
+      s.rpc("dw_my_prayers", { p_room: pid }),
     ]);
     if (!r.data) { setGone(true); return; }
     setRoomState(r.data as Room);
@@ -158,18 +173,19 @@ export function useRoom(id: string | null, uid: string | null) {
     setPrayers((pr.data as Prayer[]) ?? []);
     setPrayedRows((pd.data as Prayed[]) ?? []);
     setMine(new Set(((my.data as number[]) ?? []).map(Number)));
-    loadPeople(((m.data as Member[]) ?? []).map((x) => x.user_id));
+    loadPeople([...new Set([...((m.data as Member[]) ?? []).map((x) => x.user_id), ...((pr.data as Prayer[]) ?? []).flatMap((x) => x.author ?? [])])]);
   }, [id, loadPeople]);
 
   useEffect(() => {
     if (!id || !uid || !supabase) return;
-    setGone(false); setRoomState(null); setMessages([]); setPrayers([]); setMembers([]);
-    refresh();
+    setGone(false); setRoomState(null); setMessages([]); setPrayers([]); setMembers([]); setGroup(null); list.current = null;
     const s = supabase;
-    let alive = true;
+    let alive = true, off = () => {};
+    const start = (pid: string) => {
+    list.current = pid; refresh();
     // private: only members can open it, or see who is here. Table changes are filtered by the tables' own row-level security; presence carries only user ids
     const c = s.channel(`room:${id}`, { config: { private: true, presence: { key: uid } } });
-    const f = `room_id=eq.${id}`;
+    const f = `room_id=eq.${id}`, pf = `room_id=eq.${pid}`;
     c.on("postgres_changes", { event: "*", schema: "public", table: "dw_rooms", filter: `id=eq.${id}` }, (e) => {
       if (e.new && (e.new as Room).id) setRoomState(e.new as Room);
     })
@@ -180,9 +196,9 @@ export function useRoom(id: string | null, uid: string | null) {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "dw_room_messages", filter: f }, (e) => {
         const m = e.new as Message; setMessages((l) => l.map((x) => (x.id === m.id ? m : x)));
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "dw_prayers", filter: f }, () => refresh())
-      .on("postgres_changes", { event: "*", schema: "public", table: "dw_prayed", filter: f }, async () => {
-        const { data } = await s.from("dw_prayed").select("prayer_id,user_id,room_id").eq("room_id", id);
+      .on("postgres_changes", { event: "*", schema: "public", table: "dw_prayers", filter: pf }, () => refresh())
+      .on("postgres_changes", { event: "*", schema: "public", table: "dw_prayed", filter: pf }, async () => {
+        const { data } = await s.from("dw_prayed").select("prayer_id,user_id,room_id").eq("room_id", pid);
         setPrayedRows((data as Prayed[]) ?? []);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "dw_room_members", filter: f }, async () => {
@@ -194,12 +210,19 @@ export function useRoom(id: string | null, uid: string | null) {
       .on("presence", { event: "sync" }, () => setHere(new Set(Object.keys(c.presenceState()))));
     s.realtime.setAuth().catch(() => {}).then(() => { if (alive) c.subscribe((status) => { if (alive && status === "SUBSCRIBED") c.track({ at: Date.now() }); }); });
     chan.current = c;
+    off = () => { s.removeChannel(c); };
+    };
+    s.from("dw_rooms").select("group_id").eq("id", id).maybeSingle().then(async ({ data }) => {
+      const g = (data as { group_id: string | null } | null)?.group_id;
+      if (g) { const { data: x } = await s.from("dw_rooms").select("id,name,host").eq("id", g).maybeSingle(); if (alive && x) setGroup(x as { id: string; name: string; host: string }); }
+      if (alive) start(g ?? id);
+    });
     // a safety net for anything missed while the phone slept
     const t = window.setInterval(refresh, 60000);
     const vis = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", vis);
-    return () => { alive = false; window.clearInterval(t); document.removeEventListener("visibilitychange", vis); s.removeChannel(c); chan.current = null; };
+    return () => { alive = false; window.clearInterval(t); document.removeEventListener("visibilitychange", vis); off(); chan.current = null; };
   }, [id, uid, refresh, loadPeople]);
 
-  return { room, members, people, messages, prayers, prayed, mine, here, gone, refresh, setMessages };
+  return { room, group, members, people, messages, prayers, prayed, mine, here, gone, refresh, setMessages };
 }

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   HandsPraying, LockIcon, LockOpen, Prohibit, SignOut, ChatText, DoorOpen, SpeakerSlash, SpeakerHigh, CalendarBlank, MapTrifold, Send,
-  Trash2, Flag, MoreHorizontal, ShareIos, Check, X, ChevronDown, ChevronLeft, ChevronRight, BookOpenText, Bell, Mic, MicOff, HandPalm, Headphones, Heart,
+  Trash2, Flag, MoreHorizontal, ShareIos, Check, X, ChevronDown, ChevronLeft, ChevronRight, BookOpenText, Bell, Mic, MicOff, HandPalm, Headphones, Heart, Users,
 } from "./icons";
 import { Avatar, Sheet, label, typedRef, when } from "./Rooms";
 import { KIND_EM } from "./Discover";
@@ -20,7 +20,7 @@ import { useVoice, MAX_LIVE, REACTIONS } from "@/lib/voice";
 import { setReminders } from "@/lib/remind";
 import { getPassage, type Verse, type Translation } from "@/lib/passage";
 import {
-  KINDS, leaveRoom, setRoom, removeMember, muteMember, setSpeaker, roomHere, roomNotify, setRoomNotify, callRoom,
+  KINDS, leaveRoom, setRoom, removeMember, muteMember, setSpeaker, roomHere, roomNotify, setRoomNotify, callRoom, endInGroup, makeGroup,
   sendMessage, removeMessage, addPrayer, removePrayer, setPrayed, report, blocked, block, useRoom, why,
   type Person, type Room, type Prayer, type Message,
 } from "@/lib/rooms";
@@ -29,14 +29,16 @@ export const REASONS: [string, string][] = [
   ["harassment", "Harassment or bullying"], ["scam", "Scam, money or contact requests"], ["inappropriate", "Inappropriate content"],
   ["false-teaching", "Misleading or harmful teaching"], ["minor-safety", "A child may be at risk"], ["other", "Something else"],
 ];
-type Target = { kind: "message"; m: Message } | { kind: "prayer"; p: Prayer } | { kind: "person"; uid: string };
+export type Target = { kind: "message"; m: Message } | { kind: "prayer"; p: Prayer } | { kind: "person"; uid: string } | { kind: "room" };
 type Tab = "passage" | "chat" | "prayer";
 
-export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeave, onFollow }: {
+export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeave, onFollow, onGroup }: {
   id: string; uid: string; me: Person | null; tr: Translation;
   /** put away: only the small bar shows, and you are still in the room */
   mini: boolean;
   onMini: () => void; onOpen: () => void; onLeave: () => void; onFollow: (ref: string) => void;
+  /** this turned out to be a community, not a room */
+  onGroup: (id: string) => void;
 }) {
   const R = useRoom(id, uid);
   const narrow = useNarrow();
@@ -59,6 +61,9 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
 
   const room = R.room, ended = !!room?.ended;
   const isHost = !!room && room.host === uid;
+  const leader = R.group?.host === uid, keepsList = R.group ? leader : isHost; // who may remove a prayer request
+  const isGroup = !!room?.is_group;
+  useEffect(() => { if (isGroup) onGroup(id); }, [isGroup]); // eslint-disable-line react-hooks/exhaustive-deps
   const myRow = R.members.find((m) => m.user_id === uid);
   // only what matters for the sound, so a message or a new profile doesn't disturb it
   const key = R.members.map((m) => `${m.user_id}${m.role === "host" || m.speaker ? "s" : ""}${m.muted ? "m" : ""}`).sort().join() + "|" + [...blockedSet].join();
@@ -71,7 +76,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
   const V = useVoice(id, uid, rules);
 
   // opening a room puts you in it, listening; when it ends, or you are removed, you are out
-  const ready = !!room && !!myRow && !ended && !R.gone;
+  const ready = !!room && !!myRow && !ended && !R.gone && !isGroup;
   useEffect(() => { if (ready) V.join(); else V.leave(); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (V.notice) say(V.notice); }, [V.notice]);
   // Today shows people in this room who is here; Discover only counts them, and only for public rooms
@@ -90,6 +95,9 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
     was.current = V.canSpeak;
   }, [V.canSpeak, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // in a quick room the next person takes over when the host leaves
+  const led = useRef<boolean | null>(null);
+  useEffect(() => { if (!ready) return; if (led.current === false && isHost) say("You’re the host now, because the last one left."); led.current = isHost; }, [isHost, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const tryDo = async (f: () => Promise<unknown>, ok?: string) => { try { await f(); if (ok) say(ok); R.refresh(); } catch (e) { say(why(e)); } };
   useEffect(() => { roomNotify(id).then(setNotifyOn).catch(() => {}); }, [id]);
   // a host who opens a study room with no passage yet starts at John 1:1
@@ -198,7 +206,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
       <main className="live-scroll">
         <div className="live-in">
           <div className="live-title">
-            <p><span className="em" aria-hidden>{KIND_EM[room.kind]}</span> {KINDS[room.kind].label}{room.is_public && <> · Public</>}{room.locked && <> · <LockIcon size={16} /> Locked</>}</p>
+            <p><span className="em" aria-hidden>{KIND_EM[room.kind]}</span> {R.group?.name ?? KINDS[room.kind].label}{room.is_public && <> · Public</>}{room.locked && <> · <LockIcon size={16} /> Locked</>}</p>
             <button className="round" onClick={() => setMenu(true)} aria-label="Room menu"><MoreHorizontal size={24} /></button>
             <h1>{room.name}</h1>
             <small>{ended ? `${order.length} ${order.length === 1 ? "person" : "people"}` : `${here.length} here now · Nothing is recorded`}</small>
@@ -248,7 +256,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
         }>
           {tab === "passage" ? <Passage room={room} isHost={isHost} tr={tr} onFollow={() => room.passage && onFollow(room.passage)} say={say} />
             : tab === "chat" ? <Chat R={R} uid={uid} me={me} room={room} blockedSet={blockedSet} name={name} onAct={setAct} say={say} />
-            : <Prayers R={R} uid={uid} room={room} blockedSet={blockedSet} name={name} onAct={setAct} say={say} />}
+            : <Prayers R={R} uid={uid} room={room} group={R.group?.name} blockedSet={blockedSet} name={name} onAct={setAct} say={say} />}
         </RoomSheet>
       )}
 
@@ -257,7 +265,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
       {menu && (
         <Sheet title={room.name} onClose={() => setMenu(false)}>
           <div className="rm-menu">
-            {!ended && notifyOn !== null && (
+            {!ended && !room.quick && notifyOn !== null && (
               <label className="toggle rm-notify">
                 <Bell size={20} />
                 <span className="toggle-text"><strong>Notifications for this room</strong><small>When the host says you’re starting</small></span>
@@ -266,8 +274,10 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
               </label>
             )}
             {isHost && !ended && <>
-              <button className="pf-row" onClick={() => { setMenu(false); tryDo(() => callRoom(room.id), "Sent to everyone who has notifications on"); }}>
-                <Bell size={20} /><span><strong>Let everyone know we’re starting</strong><small>A notification to the people in this room</small></span></button>
+              {!room.quick && <button className="pf-row" onClick={() => { setMenu(false); tryDo(() => callRoom(room.id), "Sent to everyone who has notifications on"); }}>
+                <Bell size={20} /><span><strong>Let everyone know we’re starting</strong><small>A notification to the people in this room</small></span></button>}
+              {!room.quick && <button className="pf-row" onClick={() => { if (confirm("Turn this room into a community? Its people, prayer requests and link stay. Its chat goes away, and you meet in live rooms inside it. This can’t be undone.")) { setMenu(false); makeGroup(room.id).then(() => onGroup(room.id)).catch((e) => say(why(e))); } }}>
+                <Users size={20} /><span><strong>Turn into a community</strong><small>Keeps its people and prayer requests</small></span></button>}
               {stage.length > 1 && <button className="pf-row" onClick={() => { setMenu(false); V.hostSend("muteall"); say("All other microphones are off. They can unmute when it’s their turn."); }}>
                 <MicOff size={20} /><span><strong>Turn off all microphones</strong><small>Except yours</small></span></button>}
               <button className="pf-row" onClick={() => { setMenu(false); tryDo(() => setRoom(room.id, { locked: !room.locked }), room.locked ? "Room unlocked" : "Room locked: no one new can join"); }}>
@@ -275,13 +285,17 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
               <button className="pf-row danger" onClick={() => { if (confirm("End this room for everyone? No one can speak or post after it ends.")) { setMenu(false); tryDo(() => setRoom(room.id, { ended: true }), "Room ended"); } }}>
                 <DoorOpen size={20} /><span><strong>End the room</strong><small>For everyone</small></span></button>
             </>}
-            <button className="pf-row danger" onClick={() => { if (confirm(isHost ? "Give up your place in this room? Another person will become the host, or the room ends if you are the last one." : "Give up your place in this room? You’ll need an invite to come back.")) { setMenu(false); leaveRoom(room.id).then(onLeave).catch((e) => say(why(e))); } }}>
-              <SignOut size={20} /><span><strong>Give up my place</strong><small>Takes the room off your list</small></span></button>
+            {!isHost && leader && !ended && <button className="pf-row danger" onClick={() => { if (confirm("End this room for everyone? No one can speak or post after it ends.")) { setMenu(false); tryDo(() => endInGroup(room.id), "Room ended"); } }}>
+              <DoorOpen size={20} /><span><strong>End the room</strong><small>As leader of {R.group?.name}</small></span></button>}
+            {!isHost && <button className="pf-row" onClick={() => { setMenu(false); setReporting({ kind: "room" }); }}><Flag size={20} /><span><strong>Report this room</strong><small>Our team reviews every report</small></span></button>}
+            {room.quick && !ended && <p className="ss-note">This room closes by itself a few minutes after everyone has left.</p>}
+            {!room.quick && <button className="pf-row danger" onClick={() => { if (confirm(isHost ? "Give up your place in this room? Another person will become the host, or the room ends if you are the last one." : "Give up your place in this room? You’ll need an invite to come back.")) { setMenu(false); leaveRoom(room.id).then(onLeave).catch((e) => say(why(e))); } }}>
+              <SignOut size={20} /><span><strong>Give up my place</strong><small>Takes the room off your list</small></span></button>}
           </div>
         </Sheet>
       )}
 
-      {act && (() => {
+      {act && act.kind !== "room" && (() => {
         const target = act;
         const who = target.kind === "person" ? target.uid : target.kind === "message" ? target.m.user_id : target.p.author;
         const mine = target.kind === "message" ? target.m.user_id === uid : target.kind === "prayer" ? R.mine.has(target.p.id) : who === uid;
@@ -302,7 +316,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
                 </> : !member.muted && isHere && <button className="pf-row" onClick={() => { setAct(null); bringUp(member.user_id); }}><Mic size={20} /><span><strong>Let {name(who)} speak</strong><small>Their microphone stays off until they turn it on</small></span></button>}
               </> : mine && up && <button className="pf-row" onClick={() => { setAct(null); moveDown(uid); }}><Headphones size={20} /><span><strong>Go back to listening</strong><small>You can ask to speak again</small></span></button>)}
               {mine && target.kind !== "person" && <button className="pf-row danger" onClick={remove}><Trash2 size={20} /><span><strong>Remove</strong></span></button>}
-              {!mine && isHost && target.kind !== "person" && <button className="pf-row danger" onClick={remove}><Trash2 size={20} /><span><strong>Remove for everyone</strong><small>As host</small></span></button>}
+              {!mine && (target.kind === "prayer" ? keepsList : isHost) && target.kind !== "person" && <button className="pf-row danger" onClick={remove}><Trash2 size={20} /><span><strong>Remove for everyone</strong><small>{target.kind === "prayer" && R.group ? "As leader" : "As host"}</small></span></button>}
               {!mine && <button className="pf-row" onClick={() => { setAct(null); setReporting(target); }}><Flag size={20} /><span><strong>Report</strong><small>Our team reviews every report</small></span></button>}
               {!mine && who && <button className="pf-row" onClick={() => { block(who); setReminders(who, false).catch(() => {}); setAct(null); bump((n) => n + 1); say(`${name(who)} is blocked. You won’t hear them or see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their voice, messages and requests on this device</small></span></button>}
               {isHost && member && member.role !== "host" && <>
@@ -317,7 +331,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
         );
       })()}
 
-      {reporting && <ReportSheet room={room.id} t={reporting} onClose={() => setReporting(null)} onSent={() => { setReporting(null); say("Thank you. We’ll look at it."); }} />}
+      {reporting && <ReportSheet room={reporting.kind === "prayer" ? reporting.p.room_id : room.id} t={reporting} onClose={() => setReporting(null)} onSent={() => { setReporting(null); say("Thank you. We’ll look at it."); }} />}
       {toasts}
     </div>
   );
@@ -344,7 +358,7 @@ function Pinned({ room, tr, isHost, host, onOpen }: { room: Room; tr: Translatio
   );
 }
 
-export function ReportSheet({ room, t, onClose, onSent }: { room: string; t: Target | { kind: "room" }; onClose: () => void; onSent: () => void }) {
+export function ReportSheet({ room, t, onClose, onSent }: { room: string; t: Target; onClose: () => void; onSent: () => void }) {
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -421,9 +435,10 @@ function Chat({ R, uid, me, room, blockedSet, name, onAct, say }: {
   );
 }
 
-function Prayers({ R, uid, room, blockedSet, name, onAct, say }: {
-  R: RoomState; uid: string; room: Room; blockedSet: Set<string>; name: (u: string | null) => string; onAct: (t: Target) => void; say: (s: string) => void;
+export function Prayers({ R, uid, room, group, blockedSet, name, onAct, say }: {
+  R: RoomState; uid: string; room: Room; /** the community whose list this is, when it isn't the room's own */ group?: string; blockedSet: Set<string>; name: (u: string | null) => string; onAct: (t: Target) => void; say: (s: string) => void;
 }) {
+  const to = room.group_id ?? room.id, whose = group ?? (room.is_group ? room.name : null);
   const [text, setText] = useState("");
   const [anon, setAnon] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -432,7 +447,7 @@ function Prayers({ R, uid, room, blockedSet, name, onAct, say }: {
   const list = R.prayers.filter((p) => !p.author || !blockedSet.has(p.author));
   const add = async () => {
     setBusy(true);
-    try { await addPrayer(room.id, text.trim(), anon); setText(""); setAnon(false); R.refresh(); } catch (e) { say(why(e)); } finally { setBusy(false); }
+    try { await addPrayer(to, text.trim(), anon); setText(""); setAnon(false); R.refresh(); } catch (e) { say(why(e)); } finally { setBusy(false); }
   };
   const tap = async (p: Prayer) => {
     try { await setPrayed(p, uid, !did(p.id)); } catch (e) { say(why(e)); }
@@ -441,15 +456,15 @@ function Prayers({ R, uid, room, blockedSet, name, onAct, say }: {
     <section className="rm-prayers">
       {!room.ended && (
         <div className="rm-add-prayer">
-          <textarea value={text} maxLength={500} rows={2} onChange={(e) => setText(e.target.value)} placeholder="Share a prayer request with this room" aria-label="Prayer request" />
-          {room.is_public && <small>This room is public. Anyone on Dwell can join and read this.</small>}
+          <textarea value={text} maxLength={500} rows={2} onChange={(e) => setText(e.target.value)} placeholder={whose ? `Share a prayer request with ${whose}` : "Share a prayer request with this room"} aria-label="Prayer request" />
+          {room.is_public && <small>This {room.is_group || group ? "community" : "room"} is public. Anyone on Dwell can join and read this.</small>}
           <div className="rm-add-row">
             <label className="rm-check small"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /><span>Share without my name</span></label>
             <button className="rm-small-btn" disabled={text.trim().length < 3 || busy} onClick={add}>{busy ? "Sharing…" : "Share"}</button>
           </div>
         </div>
       )}
-      {list.length === 0 ? <p className="rm-muted">No requests yet. Share one, and others in the room can pray with you.</p> : (
+      {list.length === 0 ? <p className="rm-muted">No requests yet. Share one, and others {whose ? "" : "in the room "}can pray with you.</p> : (
         <div className="rm-plist">
           {list.map((p) => {
             const n = count(p.id), on = did(p.id);
@@ -469,7 +484,7 @@ function Prayers({ R, uid, room, blockedSet, name, onAct, say }: {
           })}
         </div>
       )}
-      <p className="ss-note">Requests are seen only by people in this room and disappear after 30 days.</p>
+      <p className="ss-note">{whose ? `Requests are seen by everyone in ${whose}, stay when a room closes, and disappear after 30 days.` : "Requests are seen only by people in this room and disappear after 30 days."}</p>
     </section>
   );
 }
