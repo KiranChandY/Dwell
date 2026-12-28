@@ -1,6 +1,6 @@
 "use client";
 /** Home, once you are in: Today, Rooms, Prayer, People and You, along a bar at the bottom. */
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Avatar, CreateSheet, Sheet, when } from "./Rooms";
 import { Discover, KIND_EM } from "./Discover";
 import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, SquaresFour, UserIcon, Users, ArrowUp, ArrowFewer, Bell, Search, Flag, type Icon } from "./icons";
@@ -80,15 +80,21 @@ export default function Home({ uid, me, tr, tab, setTab, onOpen, onJoin, onFind,
 
 /* ───────────── today ───────────── */
 function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, onRead, onFinish }: P) {
-  const today = dayOf(Date.now()), week = d.events.filter((e) => e.t >= addDays(today, -6));
-  const mine = d.events.filter((e) => e.who === uid && e.kind === "prayed"), open = d.rooms.filter((r) => !r.ended);
+  const today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid && e.kind === "prayed"), open = d.rooms.filter((r) => !r.ended);
   const next = open.filter(later).sort((a, b) => later(a) - later(b))[0];
-  const first = next && later(next) - Date.now() < DAY ? next : open.find((r) => !later(r)) ?? next;
+  // the room to show: one with someone in it, else the next to start within a day, else any that is open
+  const inside = (r: Room) => (d.here?.[r.id] ?? []).filter((id) => id !== uid && d.people[id]).map((id) => d.people[id]);
+  const live = open.filter((r) => inside(r).length).sort((a, b) => inside(b).length - inside(a).length)[0];
+  const first = live ?? (next && later(next) - Date.now() < DAY ? next : open.find((r) => !later(r)) ?? next), there = first ? inside(first) : [];
   const asks = d.prayers.filter((p) => p.author !== uid && !d.prayed.has(p.id) && open.some((r) => r.id === p.room_id));
   const mineToday = mine.filter((e) => e.t >= today).length, words = d.events.filter((e) => e.kind === "said" && e.t >= today).length;
   const nudge = d.reminders[0], from = nudge ? [...new Set(d.reminders.filter((r) => r.kind === nudge.kind && r.passage === nudge.passage).map((r) => d.people[r.from_user]?.name ?? "A friend"))] : [];
   const names = from.length > 2 ? `${from[0]} and ${from.length - 1} others` : from.join(" and ");
-  const s = streak(d.events, uid), waits = first ? later(first) : 0;
+  const s = streak(d.events, uid), waits = first && !live ? later(first) : 0;
+  const said: [string, string][] = [];
+  if (mineToday) said.push(["🙏", `You prayed for ${n(mineToday, "request")}`]); else if (asks.length) said.push(["🙏", `${n(asks.length, "request")} to pray for`]);
+  if (words) said.push(["💬", n(words, "message")]);
+  said.push(next && dayOf(later(next)) === today ? ["🕯️", `${next.name} at ${when(next.starts_at!)}`] : ["🏡", `${n(open.length, "room")} open`]);
   return (
     <>
       <header className="top">
@@ -96,9 +102,7 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
         <button className="chip big" onClick={() => onCreate()}><PlusIcon size={20} /> New room</button>
       </header>
       {!open.length ? <h1 className="say">Welcome, {me.name}<span>. Create a</span> <E>🏡</E>room <span>or join one with a</span> <E>🔑</E>code<span>.</span></h1> : <h1 className="say">
-        <span>Today: </span>{mineToday ? <><E>🙏</E>You prayed for {n(mineToday, "request")}</> : <><E>🙏</E>{n(asks.length, "request")} to pray for</>}
-        {words > 0 ? <><span>, </span><E>💬</E>{n(words, "message")}</> : null}
-        <span> and </span>{next && dayOf(later(next)) === today ? <><E>🕯️</E>{next.name} at {when(next.starts_at!)}</> : <><E>🏡</E>{n(open.length, "room")} open</>}<span>.</span>
+        <span>Today: </span>{said.map(([em, text], i) => <Fragment key={em}>{i > 0 && <span>{i === said.length - 1 ? " and " : ", "}</span>}<E>{em}</E>{text}</Fragment>)}<span>.</span>
       </h1>}
       <div className="deck">
         {nudge ? (
@@ -115,10 +119,13 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
             <div className="ask-do"><button className="ask-yes" onClick={() => pray(asks[0])}>I prayed</button><button className="ask-no" onClick={() => go("prayer")}>See all</button></div>
           </section>
         )}
-        <section className="card now">
+        <section className={`card now${there.length ? " busy-now" : ""}`}>
           {first ? <>
-            <strong className="big">{waits ? span(waits - Date.now()) : first.name}</strong>
-            <p><i className="dot" />{waits ? `Until ${first.name}` : `Open now · ${n(d.members.filter((m) => m.room_id === first.id).length, "person", "people")}`}</p>
+            <p><i className="dot" style={waits ? { background: "var(--c-orange)" } : undefined} />{waits ? `Starts in ${span(waits - Date.now())}` : "Open now"}</p>
+            <strong className="big">{first.name}</strong>
+            {there.length > 0 && <span className="faces">{there.slice(0, 5).map((p) => <Avatar key={p.user_id} p={p} size={48} />)}</span>}
+            {there.length > 0 ? <p>{there.length > 2 ? `${there[0].name}, ${there[1].name} and ${n(there.length - 2, "other")} are here` : `${there.map((p) => p.name).join(" and ")} ${there.length > 1 ? "are" : "is"} here`}</p>
+              : waits ? <p>{when(first.starts_at!)}</p> : d.here && <p>No one is here yet</p>}
             <button className="ss-primary" onClick={() => onOpen(first.id)}><Headphones size={20} /> Join the room</button>
           </> : <>
             <strong className="big">Your first room</strong>
@@ -126,15 +133,6 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
             <button className="ss-primary" onClick={() => onCreate()}><PlusIcon size={20} /> Create a room</button>
             <button className="link" onClick={() => go("rooms")}>I have a code</button>
           </>}
-          <div className="ticks">
-            <Ticks events={week} />
-            <Legend none={!week.length} />
-            <small>In your rooms, last 7 days</small>
-          </div>
-          <div className="tiles">
-            <button className="tile pink" onClick={() => go("prayer")}><strong>{mine.filter((e) => e.t >= addDays(today, -6)).length}</strong><small>You prayed</small><E>🙏</E></button>
-            <button className="tile green" onClick={() => go("prayer")}><strong>{asks.length}</strong><small>To pray for</small><E>🌅</E></button>
-          </div>
         </section>
         <button className="card flame-row" onClick={() => go("you")}>
           <span className="flame-ic"><Flame size={32} fill="currentColor" /></span>
@@ -154,15 +152,6 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
     </>
   );
 }
-/** the week as fifty small bars, shared out by what people did */
-function Ticks({ events }: { events: Event[] }) {
-  const N = 56, by = KINDS_OF.map((k) => events.filter((e) => e.kind === k).length), all = by.reduce((a, b) => a + b, 0);
-  let sum = 0; const ends = by.map((x) => (sum += x));
-  return <div className="tick-row" role="img" aria-label={all ? KINDS_OF.map((k, i) => `${WHAT[k].label} ${by[i]}`).join(", ") : "Nothing yet this week"}>
-    {Array.from({ length: N }, (_, i) => { const k = all ? ends.findIndex((e) => ((i + 0.5) / N) * all < e) : -1; return <i key={i} className={k < 0 ? "hatch" : ""} style={k < 0 ? undefined : { background: WHAT[KINDS_OF[k]].color }} />; })}
-  </div>;
-}
-
 /* ───────────── rooms ───────────── */
 function RoomRows({ d, rooms, onOpen }: { d: Lately; rooms: Room[]; onOpen: (id: string) => void }) {
   return <ul className="rows">{rooms.map((r) => {

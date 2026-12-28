@@ -74,14 +74,13 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
   const ready = !!room && !!myRow && !ended && !R.gone;
   useEffect(() => { if (ready) V.join(); else V.leave(); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (V.notice) say(V.notice); }, [V.notice]);
-  // Discover shows how many people are in a public room
-  const counted = ready && !!room?.is_public;
+  // Today shows people in this room who is here; Discover only counts them, and only for public rooms
   useEffect(() => {
-    if (!counted) return;
+    if (!ready) return;
     const beat = () => roomHere(id, true), t = window.setInterval(beat, 60000);
     beat();
     return () => { window.clearInterval(t); roomHere(id, false); };
-  }, [counted, id]);
+  }, [ready, id]);
   // tell me when the host moves me
   const was = useRef<boolean | null>(null);
   useEffect(() => {

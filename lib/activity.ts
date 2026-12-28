@@ -1,13 +1,13 @@
 "use client";
 /**
  * What has happened in your rooms lately, added up for the home screens: requests shared, prayers prayed and messages.
- * All of it comes from rows the database already lets members of a room read; nothing extra is recorded about anyone.
+ * All of it comes from rows the database already lets members of a room read, and from who is in those rooms right now.
  */
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
 import { myReminders, type Reminder } from "./remind";
 import { openReports } from "./reports";
-import { blocked, myRooms, why, type Member, type Person, type Prayer, type Room } from "./rooms";
+import { blocked, hereNow, myRooms, why, type Member, type Person, type Prayer, type Room } from "./rooms";
 
 export type Kind = "prayed" | "asked" | "said";
 export type Event = { t: number; who: string | null; kind: Kind; room: string };
@@ -17,12 +17,12 @@ export const WHAT: Record<Kind, { label: string; did: string; color: string }> =
   said: { label: "Messages", did: "Wrote", color: "var(--c-sky)" },
 };
 export const DAY = 864e5;
-export type Lately = { rooms: Room[]; members: Member[]; /** people I share a private room with; those only in public rooms are not listed as friends */ friends: Set<string>; people: Record<string, Person>; prayers: Prayer[]; prayed: Set<number>; /** for me, not done yet */ reminders: Reminder[]; /** waiting to be read; null unless I look after Dwell */ reports: number | null; events: Event[]; /** complete from here on */ since: number };
+export type Lately = { rooms: Room[]; members: Member[]; /** people I share a private room with; those only in public rooms are not listed as friends */ friends: Set<string>; people: Record<string, Person>; prayers: Prayer[]; prayed: Set<number>; /** for me, not done yet */ reminders: Reminder[]; /** waiting to be read; null unless I look after Dwell */ reports: number | null; /** who is in each room right now; null if that can't be told */ here: Record<string, string[]> | null; events: Event[]; /** complete from here on */ since: number };
 const CAP = 1000; // the most rows one answer holds
 
 async function load(uid: string): Promise<Lately> {
   const s = supabase!, from = new Date(Date.now() - 56 * DAY).toISOString();
-  const [rooms, mem, ppl, req, mineRows, amen, msg, rem, reports] = await Promise.all([
+  const [rooms, mem, ppl, req, mineRows, amen, msg, rem, reports, here] = await Promise.all([
     myRooms(),
     s.from("dw_room_members").select("room_id,user_id,role,joined_at").limit(CAP),
     s.from("dw_people").select("user_id,name,avatar,bio,look").limit(CAP),
@@ -30,8 +30,9 @@ async function load(uid: string): Promise<Lately> {
     s.from("dw_prayed").select("prayer_id,user_id,room_id,created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(CAP),
     s.from("dw_prayed").select("prayer_id,user_id,room_id,created_at").neq("user_id", uid).gte("created_at", from).order("created_at", { ascending: false }).limit(CAP),
     s.from("dw_room_messages").select("user_id,room_id,created_at").eq("removed", false).gte("created_at", from).order("created_at", { ascending: false }).limit(CAP),
-    myReminders().catch(() => []), // the rest of the page works without these two
+    myReminders().catch(() => []), // the rest of the page works without these
     openReports().catch(() => null),
+    hereNow().catch(() => null),
   ]);
   for (const r of [mem, ppl, req, mineRows, amen, msg]) if (r.error) throw r.error;
   const no = blocked(), at = (x: { created_at: string }) => new Date(x.created_at).getTime();
@@ -47,7 +48,7 @@ async function load(uid: string): Promise<Lately> {
   return {
     rooms, members, friends: new Set(members.filter((m) => m.user_id !== uid && !open.has(m.room_id)).map((m) => m.user_id)), prayers, events, since: Math.max(Date.now() - 56 * DAY, ...cut),
     people: Object.fromEntries(((ppl.data ?? []) as Person[]).filter((p) => !no.has(p.user_id)).map((p) => [p.user_id, p])),
-    reports, reminders: rem.filter((r) => !no.has(r.from_user)),
+    reports, here, reminders: rem.filter((r) => !no.has(r.from_user)),
     prayed: new Set(mine.map((p) => p.prayer_id)),
   };
 }
@@ -60,7 +61,10 @@ export function useLately(uid: string) {
     refresh();
     const f = () => { if (document.visibilityState === "visible") refresh(); };
     document.addEventListener("visibilitychange", f); window.addEventListener("hashchange", f); // a tapped notification changes the address
-    return () => { document.removeEventListener("visibilitychange", f); window.removeEventListener("hashchange", f); };
+    // people come and go: ask again while the page is showing
+    let on = true;
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") hereNow().catch(() => null).then((here) => { if (on) set((x) => x && { ...x, here }); }); }, 20000);
+    return () => { on = false; window.clearInterval(t); document.removeEventListener("visibilitychange", f); window.removeEventListener("hashchange", f); };
   }, [refresh]);
   return { d, err, refresh };
 }

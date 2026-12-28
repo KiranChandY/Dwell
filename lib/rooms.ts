@@ -85,6 +85,12 @@ export async function publicRooms(kind: RoomKind | null, search: string): Promis
 export async function joinPublic(id: string): Promise<string> { return must(await db().rpc("dw_join_public", { p_room: id })) as string; }
 /** counts me among the people in a public room on Discover, for about two minutes; or takes me off */
 export function roomHere(id: string, on: boolean) { supabase?.rpc("dw_room_here", { p_room: id, p_on: on }).then(() => {}, () => {}); }
+/** who is in each of my rooms right now: room id → people */
+export async function hereNow(): Promise<Record<string, string[]>> {
+  const out: Record<string, string[]> = {};
+  for (const r of must(await db().rpc("dw_here_now")) as { room_id: string; user_id: string }[]) (out[r.room_id] ??= []).push(r.user_id);
+  return out;
+}
 export async function leaveRoom(id: string) { must(await db().rpc("dw_leave_room", { p_room: id })); }
 export async function setRoom(id: string, v: { passage?: string; locked?: boolean; ended?: boolean; name?: string }) {
   must(await db().rpc("dw_set_room", { p_room: id, p_passage: v.passage ?? null, p_locked: v.locked ?? null, p_ended: v.ended ?? null, p_name: v.name ?? null }));
