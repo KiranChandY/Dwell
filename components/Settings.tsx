@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Bell, BookOpenText, Moon, SignOut, Trash2, UserCircle } from "./icons";
 import { ProfileForm, Sheet } from "./Rooms";
+import { RemindersSwitch } from "./Remind";
 import { useMe } from "@/lib/rooms";
 import { useAccount, signOut } from "@/lib/account";
 import { supabase } from "@/lib/supabase";
@@ -11,7 +12,7 @@ import { pushState, turnOn, turnOff, sendTest, whyN, type PushState } from "@/li
 import { TRANSLATIONS, type Translation } from "@/lib/passage";
 
 export default function Settings({ onClose, tr, setTr }: { onClose: () => void; tr: Translation; setTr: (t: Translation) => void }) {
-  const { me } = useMe();
+  const { me, uid } = useMe();
   const { light, setLight } = useLight();
   const a = useAccount();
   const [editing, setEditing] = useState(false);
@@ -41,8 +42,8 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
 
   if (editing) return <Sheet title="Your character" onClose={() => setEditing(false)}><ProfileForm me={me} done={() => setEditing(false)} cancel={() => setEditing(false)} /></Sheet>;
   const pushNote: Record<PushState, string> = {
-    on: "You’ll hear when a room is about to start, or its host starts it.",
-    off: "Get a notification when a room is about to start, or its host starts it.",
+    on: "You’ll hear when a room starts, or a friend reminds you to pray or read.",
+    off: "Get a notification when a room starts, or a friend reminds you to pray or read.",
     blocked: "Notifications are blocked for Dwell in this browser’s settings.",
     "needs-install": "On iPhone and iPad, add Dwell to your Home Screen first (Share, then Add to Home Screen).",
     unsupported: "This browser can’t show notifications.",
@@ -78,6 +79,7 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
             {push === "on" && <button className="rm-small-btn ghost" onClick={test}>Send me a test</button>}
           </div>
         )}
+        {uid && me && <RemindersSwitch from={uid} title="Reminders from friends" note="People you share a room with can remind you to pray or read" />}
         {msg && <p className="ss-note" role="status">{msg}</p>}
 
         <p className="ss-note">{a.guest ? "You’re here as a guest. You can only get back to your character and rooms on this device." : `Signed in as ${a.email}`}</p>

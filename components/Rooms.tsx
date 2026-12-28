@@ -23,6 +23,7 @@ import RoomSheet, { useNarrow, type Snap } from "./RoomSheet";
 import { useVoice } from "@/lib/voice";
 import { cleanLook, faceSrc, lookOf, PEOPLE, type Look } from "@/lib/avatar";
 import { STYLES, preview, type Style, type SpotKind } from "@/lib/roomworld";
+import { setReminders } from "@/lib/remind";
 import { BOOKS } from "@/lib/books.mjs";
 import { refLabel } from "@/lib/refs.mjs";
 import { getPassage, type Verse, type Translation } from "@/lib/passage";
@@ -131,7 +132,7 @@ const openAtlas = (ref: string) => { window.open(`${ATLAS}/#read/${ref}`, "_blan
 
 /* ───────────── the screen ───────────── */
 export default function Rooms({ code, clearCode, intent, clearIntent, onSettings, tr }: {
-  code: string | null; clearCode: () => void; intent?: "create" | null; clearIntent?: () => void;
+  code: string | null; clearCode: () => void; intent?: "create" | "today" | null; clearIntent?: () => void;
   onSettings: () => void; tr: Translation;
 }) {
   const { ready, signedIn, uid, me } = useMe();
@@ -141,6 +142,8 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
 
   // a link to a room ("#room/ABCD2345") opens its preview
   useEffect(() => { if (code) { setJoinCode(code.toUpperCase()); setRoomId(null); } }, [code]);
+  // a tapped reminder opens Today, where the reminder is
+  useEffect(() => { if (intent === "today") { setRoomId(null); setTab("today"); clearIntent?.(); } }, [intent]); // eslint-disable-line react-hooks/exhaustive-deps
   // the address shows the open room, so a reload or a shared link comes back to it
   const openRoom = (id: string | null) => { setRoomId(id); if (!id && /^#room\//.test(location.hash)) history.replaceState(null, "", location.pathname); };
 
@@ -151,7 +154,7 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
 
   if (ready && signedIn && me && uid) return (
     <>
-      <Home uid={uid} me={me} tab={tab} setTab={setTab} onOpen={openRoom} onJoin={setJoinCode} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />
+      <Home uid={uid} me={me} tr={tr} tab={tab} setTab={setTab} onOpen={openRoom} onJoin={setJoinCode} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />
       {joinCode && (
         <JoinSheet code={joinCode} onClose={() => { setJoinCode(null); clearCode(); }} onIn={(id) => { setJoinCode(null); clearCode(); openRoom(id); }} />
       )}
@@ -589,7 +592,7 @@ function RoomView({ id, uid, me, tr, hidden, onBack, onFollow, onReturn, onDismi
               {mine && target.kind !== "person" && <button className="pf-row danger" onClick={() => { setAct(null); tryDo(() => target.kind === "message" ? removeMessage(target.m.id) : removePrayer((target as { p: Prayer }).p.id), "Removed"); }}><Trash2 size={20} /><span><strong>Remove</strong></span></button>}
               {!mine && isHost && target.kind !== "person" && <button className="pf-row danger" onClick={() => { setAct(null); tryDo(() => target.kind === "message" ? removeMessage(target.m.id) : removePrayer((target as { p: Prayer }).p.id), "Removed"); }}><Trash2 size={20} /><span><strong>Remove for everyone</strong><small>As host</small></span></button>}
               {!mine && <button className="pf-row" onClick={() => { setAct(null); setReporting(target); }}><Flag size={20} /><span><strong>Report</strong><small>Our team reviews every report</small></span></button>}
-              {!mine && who && who !== uid && <button className="pf-row" onClick={() => { block(who); setAct(null); bump((n) => n + 1); say(`${name(who)} is blocked. You won’t see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their messages and requests on this device</small></span></button>}
+              {!mine && who && who !== uid && <button className="pf-row" onClick={() => { block(who); setReminders(who, false).catch(() => {}); setAct(null); bump((n) => n + 1); say(`${name(who)} is blocked. You won’t see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their messages and requests on this device</small></span></button>}
               {isHost && member && member.role !== "host" && <>
                 <button className="pf-row" onClick={() => { setAct(null); tryDo(() => muteMember(room.id, member.user_id, !member.muted), member.muted ? "Unmuted" : "Muted"); }}>
                   {member.muted ? <SpeakerHigh size={20} /> : <SpeakerSlash size={20} />}<span><strong>{member.muted ? "Unmute" : "Mute"} {name(who)}</strong><small>{member.muted ? "Let them post again" : "They can read but not post"}</small></span></button>
