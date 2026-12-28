@@ -35,7 +35,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
   const cv = useRef<HTMLCanvasElement>(null);
   const map = roomMap(style);
   const me = useRef<Body & { route: [number, number][]; goal: SpotKind | null; actUntil?: number }>({
-    id: uid, name: "", look: lookFor(uid), x: (map.spawn[0] + 0.5) * T, y: (map.spawn[1] + 0.8) * T, dir: 1, moving: false, me: true, route: [], goal: null,
+    id: uid, name: "", look: lookFor(uid), x: (map.spawn[0] + 0.5) * T, y: (map.spawn[1] + 0.8) * T, dir: 0, moving: false, me: true, route: [], goal: null,
   });
   const others = useRef(new Map<string, Remote>());
   const keys = useRef(new Set<string>());
@@ -52,7 +52,7 @@ export default function RoomWorld({ roomId, style, uid, people, messages, blocke
   const onBusRef = useRef(onBus); onBusRef.current = onBus;
 
   // a new room style: start again at the door
-  useEffect(() => { const m = me.current; m.x = (map.spawn[0] + 0.5) * T; m.y = (map.spawn[1] + 0.8) * T; m.route = []; m.dir = 1; }, [map]);
+  useEffect(() => { const m = me.current; m.x = (map.spawn[0] + 0.5) * T; m.y = (map.spawn[1] + 0.8) * T; m.route = []; m.dir = 0; }, [map]);
 
   // speech bubbles from the chat
   const lastMsg = useRef<number | null>(null);

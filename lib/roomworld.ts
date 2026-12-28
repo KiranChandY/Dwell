@@ -174,10 +174,10 @@ export function drawRoom(ctx: C2, m: Map, bodies: Body[], focus: { x: number; y:
   for (const { b, s, x, y, z } of [...spot].sort((p, q) => p.z - q.z)) {
     // walking, an emote, talking in voice, or standing (or sitting) still
     const act: Act = b.moving ? "walk" : b.act ? b.act : b.voice?.talking ? "talk" : "idle";
-    const step = stride(b), away = s ? s.dir === 1 : b.moving && b.dir === 1;
+    const step = stride(b), away = s ? s.dir === 1 : b.dir === 1 && (b.moving || act === "idle");
     const figure = (c: C2) => {
       if (!s || s.kneel) { c.fillStyle = "rgba(60,30,14,.24)"; c.beginPath(); c.ellipse(x, y + 0.5, 11, 2.6, 0, 0, Math.PI * 2); c.fill(); }
-      drawPerson(c, b.look, x, y + 1, { face: facing(b.id, s ? s.dir : b.dir), act, t, stride: step, sit: !!s, pose: away ? "back" : s?.kneel ? "kneel" : undefined });
+      drawPerson(c, b.look, x, y + 1, { face: facing(b.id, s ? s.dir : b.dir), act, t, stride: step, sit: !!s, pose: away ? "back" : s?.kneel ? "kneel" : b.moving && b.dir === 0 ? "front" : undefined });
     };
     const x0 = Math.floor((x - 32) * k), x1 = Math.ceil((x + 32) * k), y0 = Math.floor((y - FOOT - 14) * k), y1 = Math.ceil((y + 5) * k), line = z * k;
     const hides = m.things.filter((o, i) => (i === s?.over || floorLine(o.line, x * k) > line) && o.x < x1 && o.x + o.w > x0 && o.y < y1 && o.y + o.h > y0);

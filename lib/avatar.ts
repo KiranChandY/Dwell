@@ -1,14 +1,15 @@
 /**
- * People's characters: the twenty the app's designer drew, used as drawn (public/people/1.webp to 20.webp, with a
- * head-and-shoulders picture beside each). Standing is that picture. Walking (1-walk.webp to 20-walk.webp) is the same
- * drawing with its own arms and legs bent at the joints: sixteen pictures of a whole stride seen from the side, and
- * sixteen from behind for walking away. For sitting, each has a sheet (1-move.webp to 20-move.webp): the upper body as
- * drawn, and bent legs in the same colours and shoes, one pair sitting and one kneeling. Another (1-hold.webp to
- * 20-hold.webp) is the upper body holding an open Bible, and with hands together in prayer, standing and sitting. A last
- * picture (1-back.webp to 20-back.webp) is the person from behind, for sitting facing away. All face right; facing left
- * is the same picture mirrored. What any other gesture means is shown by a small badge beside the head.
+ * People's characters: the twenty-five the app's designer drew, from the front and from behind (public/people/1.webp to
+ * 25.webp, with a head-and-shoulders picture beside each). Standing is the front drawing. Walking (1-walk.webp to
+ * 25-walk.webp) is the same drawings with their own arms and legs moved: sixteen pictures of a whole stride seen from
+ * the side, sixteen coming towards you, sixteen going away, and one standing with their back to you. For sitting, each has
+ * a sheet (1-move.webp to 25-move.webp): the upper body turned a little to the side, and bent legs in the same colours
+ * and shoes, one pair sitting and one kneeling. Another (1-hold.webp to 25-hold.webp) is that upper body holding an open
+ * Bible, and with hands together in prayer, standing and sitting. A last picture (1-back.webp to 25-back.webp) is the
+ * person from behind, for sitting facing away. Pictures from the side face right; facing left is the same picture
+ * mirrored. What any other gesture means is shown by a small badge beside the head.
  *
- * A character is a Look, saved as JSON on the person's profile: which of the twenty it is.
+ * A character is a Look, saved as JSON on the person's profile: which of the twenty-five it is.
  */
 import moves from "./moves.json";
 
@@ -24,26 +25,31 @@ export const EMOTES: { act: Act; label: string }[] = [
 /** in the picture's own pixels: its size, the middle of the feet, the floor, the line just under the hands, and the gap between the legs */
 type Cut = { name: string; w: number; h: number; ax: number; foot: number; cut: number; split: number };
 export const PEOPLE: Cut[] = [
-  { name: "Green cap", w: 214, h: 469, ax: 126, foot: 467, cut: 357, split: 117 },
-  { name: "Teal hoodie", w: 208, h: 450, ax: 116, foot: 448, cut: 343, split: 107 },
-  { name: "Blue sweater and round glasses", w: 205, h: 474, ax: 118, foot: 472, cut: 365, split: 111 },
-  { name: "Striped rugby shirt", w: 209, h: 477, ax: 120, foot: 475, cut: 367, split: 111 },
-  { name: "Cream headscarf", w: 206, h: 462, ax: 116, foot: 460, cut: 353, split: 114 },
-  { name: "Burgundy cardigan and moustache", w: 214, h: 485, ax: 120, foot: 483, cut: 371, split: 112 },
-  { name: "Braided ponytail", w: 247, h: 484, ax: 151, foot: 482, cut: 371, split: 145 },
-  { name: "Green jacket", w: 211, h: 479, ax: 121, foot: 477, cut: 365, split: 111 },
-  { name: "Pink sweater and purple glasses", w: 230, h: 482, ax: 141, foot: 480, cut: 365, split: 137 },
-  { name: "Yellow cardigan", w: 241, h: 481, ax: 140, foot: 479, cut: 365, split: 139 },
-  { name: "Orange sweater", w: 200, h: 469, ax: 110, foot: 467, cut: 366, split: 102 },
-  { name: "Green cardigan", w: 238, h: 459, ax: 137, foot: 457, cut: 357, split: 129 },
-  { name: "Yellow hoodie and glasses", w: 203, h: 471, ax: 112, foot: 469, cut: 367, split: 104 },
-  { name: "Blue overalls", w: 234, h: 483, ax: 144, foot: 481, cut: 373, split: 135 },
-  { name: "Lilac sweater and buns", w: 251, h: 464, ax: 151, foot: 462, cut: 362, split: 143 },
-  { name: "Navy beanie", w: 210, h: 485, ax: 118, foot: 483, cut: 370, split: 110 },
-  { name: "Long braid", w: 210, h: 468, ax: 120, foot: 466, cut: 356, split: 113 },
-  { name: "Coral hoodie and glasses", w: 206, h: 481, ax: 117, foot: 479, cut: 370, split: 110 },
-  { name: "Yellow jacket", w: 227, h: 465, ax: 132, foot: 463, cut: 350, split: 124 },
-  { name: "Purple T-shirt and headphones", w: 214, h: 482, ax: 125, foot: 480, cut: 363, split: 117 },
+  { name: "Green cap", w: 218, h: 476, ax: 113, foot: 474, cut: 363, split: 107 },
+  { name: "Teal hoodie", w: 219, h: 453, ax: 111, foot: 451, cut: 340, split: 105 },
+  { name: "Blue sweater and round glasses", w: 212, h: 472, ax: 108, foot: 470, cut: 360, split: 102 },
+  { name: "Striped rugby shirt", w: 219, h: 475, ax: 111, foot: 473, cut: 362, split: 105 },
+  { name: "Cream headscarf", w: 228, h: 458, ax: 116, foot: 456, cut: 359, split: 110 },
+  { name: "Burgundy cardigan and moustache", w: 202, h: 463, ax: 101, foot: 461, cut: 352, split: 95 },
+  { name: "Braided ponytail and blue sweater", w: 215, h: 482, ax: 115, foot: 480, cut: 369, split: 109 },
+  { name: "Green jacket", w: 204, h: 465, ax: 101, foot: 463, cut: 353, split: 95 },
+  { name: "Pink sweater and purple glasses", w: 219, h: 453, ax: 112, foot: 451, cut: 340, split: 106 },
+  { name: "Yellow cardigan and hair bun", w: 204, h: 448, ax: 103, foot: 446, cut: 336, split: 97 },
+  { name: "Orange sweater", w: 214, h: 467, ax: 109, foot: 465, cut: 362, split: 103 },
+  { name: "Green cardigan", w: 244, h: 458, ax: 127, foot: 456, cut: 353, split: 121 },
+  { name: "Yellow hoodie and glasses", w: 216, h: 468, ax: 109, foot: 466, cut: 363, split: 103 },
+  { name: "Blue overalls", w: 231, h: 486, ax: 129, foot: 484, cut: 378, split: 123 },
+  { name: "Lilac sweater and buns", w: 264, h: 466, ax: 139, foot: 464, cut: 361, split: 133 },
+  { name: "Navy beanie", w: 214, h: 468, ax: 107, foot: 466, cut: 357, split: 101 },
+  { name: "Long braid", w: 212, h: 449, ax: 106, foot: 447, cut: 336, split: 100 },
+  { name: "Orange hoodie and glasses", w: 215, h: 477, ax: 108, foot: 475, cut: 364, split: 102 },
+  { name: "Yellow jacket", w: 234, h: 448, ax: 120, foot: 446, cut: 335, split: 114 },
+  { name: "Purple T-shirt and headphones", w: 213, h: 473, ax: 107, foot: 471, cut: 362, split: 101 },
+  { name: "Blue beanie and denim jacket", w: 221, h: 473, ax: 112, foot: 471, cut: 360, split: 106 },
+  { name: "Braided ponytail and green sweater", w: 236, h: 474, ax: 133, foot: 472, cut: 361, split: 127 },
+  { name: "Coral hoodie and purple glasses", w: 217, h: 476, ax: 113, foot: 474, cut: 364, split: 107 },
+  { name: "Yellow cardigan and wavy hair", w: 248, h: 470, ax: 127, foot: 468, cut: 357, split: 121 },
+  { name: "Purple jacket and headphones", w: 214, h: 467, ax: 110, foot: 465, cut: 355, split: 104 },
 ];
 export const lookOf = (c: number): Look => ({ v: 4, c });
 const hash = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h) % PEOPLE.length; };
@@ -67,7 +73,7 @@ const K = 50 / 484; // picture pixels to art pixels: the tallest is 50 high
  *  how far down the hips are when sitting and the lowest point of each pair (sitting, then kneeling) */
 const { cell: [CW, CH], at: [HX, HY], body: [BW, BH], who: WHO, walk: W } = moves;
 /** the holding sheets: one upper body's size, and where the gap between the legs and the line under the hands meet in it */
-const GW = 264, GH = 384, GX = 146, GY = 373;
+const GW = 290, GH = 400, GX = 150, GY = 389;
 /** each picture at full, half, quarter and eighth size, so a small figure stays smooth */
 const ART = new Map<string, CanvasImageSource[] | null>();
 function art(name: string) {
@@ -114,26 +120,28 @@ const PATHS = new Map<Act, Path2D>();
 
 /**
  * Draws a figure with its feet at (x, y), in art pixels. `t` is the time in ms (0 for someone who asked for less
- * motion): it drives the gestures. `stride` is how far through a stride the walk is, in whole strides. Sitting can also be `pose`: kneeling, or facing away (then (x, y) is
- * where they rest on the seat).
+ * motion): it drives the gestures. `stride` is how far through a stride the walk is, in whole strides. `pose` is front or
+ * back for someone walking towards you or away (otherwise they are seen from the side), and back for someone standing or
+ * sitting facing away (sitting, (x, y) is then where they rest on the seat); or kneeling.
  */
-export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, stride = t / 460, sit = false, pose }: { face?: 1 | -1; act?: Act; t?: number; stride?: number; sit?: boolean; pose?: "kneel" | "back" }) {
+export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, stride = t / 460, sit = false, pose }: { face?: 1 | -1; act?: Act; t?: number; stride?: number; sit?: boolean; pose?: "kneel" | "front" | "back" }) {
   if (sit && act === "walk") act = "idle";
-  const p = PEOPLE[l.c], a = art(`${l.c + 1}`), sheet = art(`${l.c + 1}-move`), behind = pose === "back" && act !== "walk" ? art(`${l.c + 1}-back`) : null, kneel = pose === "kneel";
-  const held = pose !== "back" && (act === "read" || act === "pray") ? art(`${l.c + 1}-hold`) : null;
+  const p = PEOPLE[l.c], a = art(`${l.c + 1}`), sheet = art(`${l.c + 1}-move`), behind = pose === "back" && sit ? art(`${l.c + 1}-back`) : null, kneel = pose === "kneel";
+  const held = !(sit && pose === "back") && (act === "read" || act === "pray") ? art(`${l.c + 1}-hold`) : null;
   if (!p || !a) return;
   const m = ctx.getTransform(), size = Math.hypot(m.a, m.b) * K; // screen pixels to a picture pixel
   let n = 0; while (n < a.length - 1 && size <= 1 / 2 ** (n + 1)) n++;
   const q = 1 / 2 ** n;
   const part = (src: CanvasImageSource[], sx: number, sy: number, w: number, h: number, dx = sx, dy = sy) => ctx.drawImage(src[n], sx * q, sy * q, w * q, h * q, dx, dy, w, h);
   const s = (ms: number) => (t ? Math.sin((t / ms) * Math.PI * 2) : 0);
-  const walk = act === "walk" && t ? art(`${l.c + 1}-walk`) : null;
+  const away = !sit && pose === "back" && act === "idle";
+  const walk = (act === "walk" && t) || away ? art(`${l.c + 1}-walk`) : null;
   if (walk) {
-    // a whole picture for each moment of the stride
-    const i = ((Math.floor(stride * W.n) % W.n) + W.n) % W.n, [w, h] = W.cell;
+    // a whole picture for each moment of the stride: from the side, towards you, and away; the last row is standing with their back to you
+    const i = away ? 0 : ((Math.floor(stride * W.n) % W.n) + W.n) % W.n, [w, h] = W.cell, view = pose === "back" ? 2 : pose === "front" ? 1 : 0;
     ctx.save(); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-    ctx.translate(x, y); ctx.scale(K * (pose === "back" ? 1 : face), K);
-    ctx.drawImage(walk[Math.min(n, walk.length - 1)], (i % 8) * w * q, ((i >> 3) + (pose === "back" ? 2 : 0)) * h * q, w * q, h * q, -W.at - (pose === "back" ? 0 : p.ax - p.split), -W.floor[l.c][pose === "back" ? 1 : 0], w / W.scale, h / W.scale);
+    ctx.translate(x, y); ctx.scale(K * (view ? 1 : face), K);
+    ctx.drawImage(walk[Math.min(n, walk.length - 1)], (i % 8) * w * q, (away ? 6 : view * 2 + (i >> 3)) * h * q, w * q, h * q, -W.at, -W.floor[l.c][view], w / W.scale, h / W.scale);
     ctx.restore(); return;
   }
   // how the upper body leans, lifts and breathes
@@ -167,7 +175,8 @@ export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y:
 
   ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
-  ctx.translate(x, y); ctx.scale(K * face, K); ctx.translate(-p.ax, -p.foot);
+  // the front drawing is never mirrored: hair and pockets stay on their own side
+  ctx.translate(x, y); ctx.scale(K * (sit || held || behind ? face : 1), K); ctx.translate(-p.ax, -p.foot);
   if (behind) {
     // from behind there is no lap or hands to see: the whole of them is one picture
     ctx.translate(p.ax, p.foot - up); ctx.rotate(act === "pray" || act === "read" ? 0 : lean * 0.7); ctx.scale(1, grow);

@@ -56,7 +56,7 @@ function drawProps(x: CanvasRenderingContext2D, add: (y: number, f: () => void) 
 
 export default function AvatarPlayground({ look, name = "You", onClose }: { look: Look; name?: string; onClose: () => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
-  const me = useRef({ x: 7.5 * T, y: 8.5 * T, dir: 1 as Dir, moving: false, act: "idle" as Act, actUntil: 0, actStart: 0, talk: false, goal: null as null | { x: number; y: number } });
+  const me = useRef({ x: 7.5 * T, y: 8.5 * T, dir: 0 as Dir, moving: false, act: "idle" as Act, actUntil: 0, actStart: 0, talk: false, goal: null as null | { x: number; y: number } });
   const keys = useRef(new Set<string>());
   const [hint, setHint] = useState<string | null>(null);
   const [talking, setTalking] = useState(false);
@@ -146,7 +146,7 @@ export default function AvatarPlayground({ look, name = "You", onClose }: { look
       };
       const act: Act = m.moving ? "walk" : m.talk && m.act === "idle" ? "talk" : m.act;
       const t = (ms: number) => (still ? 0 : ms), my = m.y + (sitting ? 2 : 0);
-      person(m.x, my, () => drawPerson(x, look, m.x, my + 1, { face: facing("try", m.dir), act, t: t(now), sit: sitting, pose: m.moving && m.dir === 1 ? "back" : undefined }), name, m.talk, true);
+      person(m.x, my, () => drawPerson(x, look, m.x, my + 1, { face: facing("try", m.dir), act, t: t(now), sit: sitting, pose: !sitting && m.dir === 1 && (m.moving || act === "idle") ? "back" : m.moving && m.dir === 0 ? "front" : undefined }), name, m.talk, true);
       const j = joe.current; if (j.until && now > j.until) j.act = "idle";
       person(JOE.x, JOE.y, () => drawPerson(x, JOE.look, JOE.x, JOE.y + 1, { face: -1, act: j.act, t: t(now) }), JOE.name, false, false);
       list.sort((a, b) => a.y - b.y).forEach((d) => d.f());
