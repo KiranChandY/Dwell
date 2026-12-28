@@ -15,6 +15,8 @@ const TABS: [HomeTab, string, Icon][] = [["today", "Today", HouseLine], ["rooms"
 const KINDS_OF = Object.keys(WHAT) as Kind[];
 const n = (x: number, one: string, many = one + "s") => `${x} ${x === 1 ? one : many}`;
 const later = (r: Room) => (r.starts_at && new Date(r.starts_at).getTime() > Date.now() ? new Date(r.starts_at).getTime() : 0);
+/** "Ann", "Ann and Ben", "Ann, Ben and 3 others" */
+const list = (ps: Person[]) => ps.length > 2 ? `${ps[0].name}, ${ps[1].name} and ${n(ps.length - 2, "other")}` : ps.map((p) => p.name).join(" and ");
 /** an emoji, kept on the same line as the word after it */
 const E = ({ children }: { children: string }) => <><span className="em" aria-hidden>{children}</span>{"\u2060"}</>;
 
@@ -91,6 +93,8 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
   const nudge = d.reminders[0], from = nudge ? [...new Set(d.reminders.filter((r) => r.kind === nudge.kind && r.passage === nudge.passage).map((r) => d.people[r.from_user]?.name ?? "A friend"))] : [];
   const names = from.length > 2 ? `${from[0]} and ${from.length - 1} others` : from.join(" and ");
   const s = streak(d.events, uid), waits = first && !live ? later(first) : 0;
+  const empty = !!first && !!d.here && !there.length && !waits;       // open, but nobody is in it
+  const others = first ? d.members.filter((m) => m.room_id === first.id && m.user_id !== uid && d.people[m.user_id]).map((m) => d.people[m.user_id]) : [];
   const said: [string, string][] = [];
   if (mineToday) said.push(["🙏", `You prayed for ${n(mineToday, "request")}`]); else if (asks.length) said.push(["🙏", `${n(asks.length, "request")} to pray for`]);
   if (words) said.push(["💬", n(words, "message")]);
@@ -121,12 +125,13 @@ function Today({ d, uid, me, go, onOpen, onCreate, onDiscover, pray, onRemind, o
         )}
         <section className={`card now${there.length ? " busy-now" : ""}`}>
           {first ? <>
-            <p><i className="dot" style={waits ? { background: "var(--c-orange)" } : undefined} />{waits ? `Starts in ${span(waits - Date.now())}` : "Open now"}</p>
+            {empty ? <p><E>{KIND_EM[first.kind]}</E> {KINDS[first.kind].label}</p>
+              : <p><i className="dot" style={waits ? { background: "var(--c-orange)" } : undefined} />{waits ? `Starts in ${span(waits - Date.now())}` : `Open now · ${KINDS[first.kind].label}`}</p>}
             <strong className="big">{first.name}</strong>
             {there.length > 0 && <span className="faces">{there.slice(0, 5).map((p) => <Avatar key={p.user_id} p={p} size={48} />)}</span>}
-            {there.length > 0 ? <p>{there.length > 2 ? `${there[0].name}, ${there[1].name} and ${n(there.length - 2, "other")} are here` : `${there.map((p) => p.name).join(" and ")} ${there.length > 1 ? "are" : "is"} here`}</p>
-              : waits ? <p>{when(first.starts_at!)}</p> : d.here && <p>No one is here yet</p>}
-            <button className="ss-primary" onClick={() => onOpen(first.id)}><Headphones size={20} /> Join the room</button>
+            {there.length > 0 ? <p>{list(there)} {there.length > 1 ? "are" : "is"} here</p>
+              : waits ? <p>{when(first.starts_at!)}</p> : empty && <p>{others.length > 0 && <>Shared with {list(others)}<br /></>}No one is here right now</p>}
+            <button className="ss-primary" onClick={() => onOpen(first.id)}><Headphones size={20} /> {empty ? "Go to the room" : "Join the room"}</button>
           </> : <>
             <strong className="big">Your first room</strong>
             <p>Create one and share its code with people you know.</p>
