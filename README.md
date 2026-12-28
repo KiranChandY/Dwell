@@ -1,27 +1,27 @@
 # Dwell
 
-Small, invite-only rooms to pray for each other, read the Bible verse by verse and talk by voice, as your own character.
+Small, invite-only rooms to pray for each other, read the Bible verse by verse and talk by voice.
 Dwell grew out of the rooms in [Bible Atlas](https://bible-atlas-murex.vercel.app) and now stands on its own: its own
 site, database and accounts.
 
 ## What's inside
 
-- **Rooms**: prayer, Bible study or quiet time, in a courtyard chapel, a prayer garden or a living room. Join with an 8-character code or link.
-- **Characters**: twenty-five people who stand, walk, sit down, hold a Bible to read, fold their hands to pray, and wave, worship or clap.
+- **Rooms**: live audio rooms for prayer, Bible study or quiet time. The host and the people the host brings up speak; everyone else listens and can ask to speak. Put a room away and keep listening while you look around the app. Join with an 8-character code or link.
+- **Characters**: twenty-five drawn people to choose from as your picture.
 - **Prayer wall**: share a request (with or without your name) and see when someone has prayed. Requests disappear after 30 days.
 - **Read together**: the host steps through a passage (WEB or KJV) and it changes on every screen. "See it on the map" opens it in Bible Atlas.
-- **Voice**: the room's voice (up to 8 people), or walk up to someone and ask to talk nearby.
+- **Voice**: up to 8 speakers and about 20 people live at once, sent directly between phones. Nothing is recorded. The host can turn microphones off, move someone back to listening, or mute them.
 - **Safety**: invite-only, no private messages, no email addresses, links, phone numbers or money requests; hosts can mute, remove, lock and end; anyone can report or block.
 - **Notifications**: when a room is about to start, or the host starts it.
 
 ## Built with
 
 Next.js 15, React 19, Supabase (Postgres with row-level security, Realtime, Vault, pg_cron), WebRTC, web push.
-The rooms are pictures (`public/rooms`), each with a plan of where people can walk and sit and what stands in front of them (`lib/rooms`), drawn by `lib/roomworld.ts`. The twenty-five characters are pictures (`public/people`), animated by `lib/avatar.ts`.
+Who may speak is kept in the database (`dw_set_speaker`) and followed by every phone (`lib/voice.ts`). The characters are pictures in `public/people`.
 
 ## Set up
 
-1. **Database**: create a Supabase project and run `supabase/migrations/20261227000000_dwell.sql` (SQL editor or `supabase db push`).
+1. **Database**: create a Supabase project and run the files in `supabase/migrations` in order (SQL editor or `supabase db push`).
 2. **Sign-in**: in Authentication, turn on Email (6-digit code). To send the code from Dwell, add a Send Email hook
    pointing to `https://<your-domain>/api/auth/email-hook` and set `SEND_EMAIL_HOOK_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM`.
    To let people in as guests, turn on "Allow anonymous sign-ins". Optional: Google sign-in (set `NEXT_PUBLIC_AUTH_GOOGLE=1`).

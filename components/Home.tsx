@@ -2,18 +2,17 @@
 /** Home, once you are in: Today, Rooms, Prayer, People and You, along a bar at the bottom. */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Avatar, CreateSheet, Sheet, when } from "./Rooms";
-import { ChevronLeft, ChevronRight, DoorOpen, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, SquaresFour, UserIcon, Users, ArrowUp, ArrowFewer, Bell, type Icon } from "./icons";
+import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, SquaresFour, UserIcon, Users, ArrowUp, ArrowFewer, Bell, type Icon } from "./icons";
 import { RemindSheet, ReadSheet, RemindersSwitch, chapterName } from "./Remind";
 import { finish, type Reminder } from "@/lib/remind";
 import type { Translation } from "@/lib/passage";
 import { KINDS, setPrayed, why, type Person, type Prayer, type Room } from "@/lib/rooms";
-import { preview, STYLES, type Style } from "@/lib/roomworld";
 import { useLately, streak, dayOf, addDays, weekOf, ago, span, WHAT, DAY, type Event, type Kind, type Lately } from "@/lib/activity";
 
 export type HomeTab = "today" | "rooms" | "prayer" | "people" | "you";
 const TABS: [HomeTab, string, Icon][] = [["today", "Today", HouseLine], ["rooms", "Rooms", SquaresFour], ["prayer", "Prayer", HandsPraying], ["people", "People", Users], ["you", "You", UserIcon]];
 const KINDS_OF = Object.keys(WHAT) as Kind[];
-const styleOf = (r: Room) => (r.style && r.style in STYLES ? r.style : "chapel") as Style;
+const KIND_EM = { prayer: "🙏", study: "📖", quiet: "🌙" } as const;
 const n = (x: number, one: string, many = one + "s") => `${x} ${x === 1 ? one : many}`;
 const later = (r: Room) => (r.starts_at && new Date(r.starts_at).getTime() > Date.now() ? new Date(r.starts_at).getTime() : 0);
 /** an emoji, kept on the same line as the word after it */
@@ -119,7 +118,7 @@ function Today({ d, uid, me, go, onOpen, onCreate, pray, onRemind, onRead, onFin
           {first ? <>
             <strong className="big">{waits ? span(waits - Date.now()) : first.name}</strong>
             <p><i className="dot" />{waits ? `Until ${first.name}` : `Open now · ${n(d.members.filter((m) => m.room_id === first.id).length, "person", "people")}`}</p>
-            <button className="ss-primary" onClick={() => onOpen(first.id)}><DoorOpen size={20} /> Walk in</button>
+            <button className="ss-primary" onClick={() => onOpen(first.id)}><Headphones size={20} /> Join the room</button>
           </> : <>
             <strong className="big">Your first room</strong>
             <p>Create one and share its code with people you know.</p>
@@ -164,7 +163,7 @@ function RoomRows({ d, rooms, onOpen }: { d: Lately; rooms: Room[]; onOpen: (id:
   return <ul className="rows">{rooms.map((r) => {
     const who = d.members.filter((m) => m.room_id === r.id && d.people[m.user_id]);
     return <li key={r.id}><button className="row" onClick={() => onOpen(r.id)}>
-      <img className="row-pic" src={preview(styleOf(r))} alt="" loading="lazy" />
+      <span className={`row-pic em k-${r.kind}`} aria-hidden>{KIND_EM[r.kind]}</span>
       <span className="row-main"><strong>{r.name}</strong><small><i className="dot" style={{ background: r.ended ? "var(--ink-3)" : later(r) ? "var(--c-orange)" : undefined }} />{r.ended ? "Ended" : later(r) ? `Starts ${when(r.starts_at!)}` : KINDS[r.kind].label}{r.locked && !r.ended ? " · Locked" : ""}</small></span>
       <span className="faces">{who.slice(0, 3).map((m) => <Avatar key={m.user_id} p={d.people[m.user_id]} size={32} />)}</span><ChevronRight size={16} /></button></li>;
   })}</ul>;
@@ -304,7 +303,7 @@ function You({ d, uid, me, go, onSettings }: P & { onSettings: () => void }) {
     <>
       <header className="top"><h1>You</h1><button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button></header>
       <section className="me">
-        <span className="me-place" style={{ backgroundImage: `url(${preview(open[0] ? styleOf(open[0]) : "garden")})` }} aria-hidden />
+        <span className="me-place" aria-hidden />
         <span className="me-face"><Avatar p={me} size={144} /></span>
         <span className="chip l"><E>🏡</E>{n(open.length, "room")}</span><span className="chip r"><E>🙏</E>{n(c("prayed"), "prayer")}</span>
         <h2>{me.name}</h2><p>{me.bio || "Add a short line in Settings"}</p>

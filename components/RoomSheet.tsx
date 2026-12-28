@@ -1,8 +1,8 @@
 "use client";
 /**
- * A room's panel (voice, passage, chat, prayer), opened from the dock over the full-screen room.
+ * A room's panel (passage, chat, prayer), opened over the room.
  * On a phone it is a bottom sheet you drag between two heights (middle and full); drag it down, or tap the
- * close button, to put it away and have the whole room again. Typing opens it fully. On a wide screen it is
+ * close button, to put it away and see the whole room again. Typing opens it fully. On a wide screen it is
  * a floating card on the right.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type PointerEvent as PE } from "react";
@@ -20,10 +20,8 @@ export function useNarrow() {
   return narrow;
 }
 
-export default function RoomSheet({ top, children, snap, setSnap, onInset, onClose, tab }: {
+export default function RoomSheet({ top, children, snap, setSnap, onClose, tab }: {
   top: ReactNode; children: ReactNode; snap: Snap; setSnap: (s: Snap) => void;
-  /** how much of the room the sheet covers now, and at its middle height (to size the room) */
-  onInset: (now: number, mid: number) => void;
   onClose: () => void;
   /** which tab is showing: a new one starts from its top */
   tab?: string;
@@ -49,7 +47,6 @@ export default function RoomSheet({ top, children, snap, setSnap, onInset, onClo
 
   const H = { mid: Math.max(topH + 180, Math.round(room * 0.56)), full: room - 8 };
   const h = drag ?? H[snap];
-  useEffect(() => { onInset(narrow ? h : 0, narrow ? H.mid : 0); }, [h, narrow, H.mid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const down = (e: PE) => {
     if (!narrow || (e.target as HTMLElement).closest("button:not(.rm-grab)")) return;

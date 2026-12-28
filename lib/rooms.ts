@@ -2,22 +2,21 @@
 /**
  * Rooms: people meet to pray or study the Bible together: invite-only rooms with a chat, a prayer list,
  * voice, and (for Bible study) a passage the host moves through while everyone follows.
- * Everything is checked by the database (supabase/migrations/20261213000000_rooms.sql): who may read a room,
+ * Everything is checked by the database (supabase/migrations): who may read a room,
  * who may change it, and the safety screen (no contact details, links or money requests).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { useAccount } from "./account";
-import type { Style } from "./roomworld";
 import type { Look } from "./avatar";
 
 export const AVATARS = ["dove", "olive", "lamp", "fish", "anchor", "wheat", "mountain", "star", "boat", "vine", "scroll", "sunrise"] as const;
 export type AvatarKey = (typeof AVATARS)[number];
 export type Person = { user_id: string; name: string; avatar: AvatarKey; bio: string | null; look?: unknown };
 export type RoomKind = "prayer" | "study" | "quiet";
-export type Room = { id: string; code: string; name: string; kind: RoomKind; style?: Style; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string };
-export type Member = { room_id: string; user_id: string; role: "host" | "member"; joined_at: string; muted?: boolean };
+export type Room = { id: string; code: string; name: string; kind: RoomKind; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string };
+export type Member = { room_id: string; user_id: string; role: "host" | "member"; joined_at: string; muted?: boolean; speaker?: boolean };
 export type Message = { id: number; room_id: string; user_id: string; body: string; removed: boolean; created_at: string };
 export type Prayer = { id: number; room_id: string; author: string | null; body: string; created_at: string };
 export type Prayed = { prayer_id: number; user_id: string; room_id: string };
@@ -33,7 +32,7 @@ const db = () => { if (!supabase) throw new Error("Rooms are not available right
 /** the database's own message ("For everyone's safety, …") when it is one of ours; a plain one otherwise */
 export function why(e: unknown): string {
   const m = (e as { message?: string })?.message || "";
-  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character/i.test(m) ? m : "Something went wrong. Please try again.";
+  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak/i.test(m) ? m : "Something went wrong. Please try again.";
 }
 const must = <T,>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
 
@@ -72,8 +71,8 @@ export async function saveMe(p: { name: string; avatar: AvatarKey; bio: string; 
 export async function myRooms(): Promise<Room[]> {
   return must(await db().from("dw_rooms").select("*").order("ended").order("created_at", { ascending: false }).limit(60)) as Room[];
 }
-export async function createRoom(name: string, kind: RoomKind, starts: Date | null, style: Style): Promise<Room> {
-  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_starts: starts?.toISOString() ?? null, p_style: style })) as Room;
+export async function createRoom(name: string, kind: RoomKind, starts: Date | null): Promise<Room> {
+  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_starts: starts?.toISOString() ?? null })) as Room;
 }
 export async function previewRoom(code: string): Promise<Preview | null> {
   const rows = must(await db().rpc("dw_room_preview", { p_code: code })) as Preview[];
@@ -81,8 +80,8 @@ export async function previewRoom(code: string): Promise<Preview | null> {
 }
 export async function joinRoom(code: string): Promise<string> { return must(await db().rpc("dw_join_room", { p_code: code })) as string; }
 export async function leaveRoom(id: string) { must(await db().rpc("dw_leave_room", { p_room: id })); }
-export async function setRoom(id: string, v: { passage?: string; locked?: boolean; ended?: boolean; name?: string; style?: Style }) {
-  must(await db().rpc("dw_set_room", { p_room: id, p_passage: v.passage ?? null, p_locked: v.locked ?? null, p_ended: v.ended ?? null, p_name: v.name ?? null, p_style: v.style ?? null }));
+export async function setRoom(id: string, v: { passage?: string; locked?: boolean; ended?: boolean; name?: string }) {
+  must(await db().rpc("dw_set_room", { p_room: id, p_passage: v.passage ?? null, p_locked: v.locked ?? null, p_ended: v.ended ?? null, p_name: v.name ?? null }));
 }
 export async function roomNotify(id: string) { return !!must(await db().rpc("dw_room_notify", { p_room: id })); }
 export async function setRoomNotify(id: string, on: boolean) { must(await db().rpc("dw_set_room_notify", { p_room: id, p_on: on })); }
@@ -90,6 +89,8 @@ export async function setRoomStart(id: string, at: Date | null) { must(await db(
 export async function callRoom(id: string) { must(await db().rpc("dw_room_call", { p_room: id })); }
 export async function removeMember(room: string, user: string) { must(await db().rpc("dw_remove_member", { p_room: room, p_user: user })); }
 export async function muteMember(room: string, user: string, muted: boolean) { must(await db().rpc("dw_mute_member", { p_room: room, p_user: user, p_muted: muted })); }
+/** the host lets someone speak, or moves them back to listening; anyone can step down themselves */
+export async function setSpeaker(room: string, user: string, on: boolean) { must(await db().rpc("dw_set_speaker", { p_room: room, p_user: user, p_on: on })); }
 export async function sendMessage(room: string, body: string) { return must(await db().from("dw_room_messages").insert({ room_id: room, body: body.trim() }).select("*").single()) as Message; }
 export async function removeMessage(id: number) { must(await db().rpc("dw_remove_message", { p_id: id })); }
 export async function addPrayer(room: string, body: string, anon: boolean) { must(await db().rpc("dw_add_prayer", { p_room: room, p_body: body, p_anon: anon })); }
