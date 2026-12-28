@@ -172,15 +172,15 @@ function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onCreate, onD
             <button className="link" onClick={() => go("rooms")}>I have an invite link</button>
         </section>}
         <button className="card flame-row" onClick={() => go("you")}>
-          <span className="flame-ic"><Flame size={32} fill="currentColor" /></span>
+          <span className="flame-ic"><Flame size={20} fill="currentColor" /></span>
           <span>{s.now ? <strong>{n(s.now, "day")}</strong> : <strong className="off">Start a streak</strong>}<small>{s.now ? "Praying for someone, in a row" : "Pray for one request today"}</small></span><ChevronRight size={20} />
         </button>
         <button className="card flame-row" onClick={onDiscover}>
-          <span className="flame-ic find-ic"><Search size={32} /></span>
+          <span className="flame-ic find-ic"><Search size={20} /></span>
           <span><strong className="off">Discover rooms</strong><small>Join a public Bible study or prayer</small></span><ChevronRight size={20} />
         </button>
         <button className="card flame-row" onClick={() => onRemind()}>
-          <span className="flame-ic bell"><Bell size={32} fill="currentColor" /></span>
+          <span className="flame-ic bell"><Bell size={20} fill="currentColor" /></span>
           <span><strong className="off">Remind friends</strong><small>To pray, or read a chapter</small></span><ChevronRight size={20} />
         </button>
       </div>
@@ -200,17 +200,16 @@ function RoomRows({ d, rooms, onOpen }: { d: Lately; rooms: Room[]; onOpen: (id:
 function RoomsTab({ d, onOpen, onCreate, onJoin, onFind, found, setFound }: P & { onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; found: boolean; setFound: (v: boolean) => void }) {
   const [past, setPast] = useState(false);
   const [link, setLink] = useState(""), [bad, setBad] = useState(false);
-  const open = d.rooms.filter((r) => !r.ended && !later(r)), up = d.rooms.filter((r) => !r.ended && later(r)).sort((a, b) => later(a) - later(b)), ended = d.rooms.filter((r) => r.ended);
+  const open = d.rooms.filter((r) => !r.ended), ended = d.rooms.filter((r) => r.ended);
   return (
     <>
       <header className="top"><h1>Rooms</h1><button className="round card-btn" onClick={() => onCreate(found)} aria-label="Create a room"><PlusIcon size={20} /></button></header>
       <div className="ss-seg"><button className={found ? "" : "on"} aria-pressed={!found} onClick={() => setFound(false)}>Your rooms</button><button className={found ? "on" : ""} aria-pressed={found} onClick={() => setFound(true)}>Discover</button></div>
       {found ? <Discover onFind={onFind} onOpen={onOpen} onCreate={() => onCreate(true)} /> : <>
-        <p className="say small"><E>🏡</E>{n(open.length, "room")} <span>open, and</span> <E>🕯️</E>{n(up.length, "room")} <span>starting later.</span></p>
+        <p className="say small"><E>🏡</E>{n(open.length, "room")} <span>open.</span></p>
         <div className="deck">
           <Card title="Open now" icon="🏡">{open.length ? <RoomRows d={d} rooms={open} onOpen={onOpen} /> : <p className="none">No open rooms yet.</p>}
             <button className="ss-primary" onClick={() => onCreate()}><PlusIcon size={20} /> Create a room</button></Card>
-          {up.length > 0 && <Card title="Upcoming" icon="🕯️"><RoomRows d={d} rooms={up} onOpen={onOpen} /></Card>}
           <Card title="Got an invite link?" icon="💌">
             <form className="rm-code" onSubmit={(e) => { e.preventDefault(); const k = keyIn(link); setBad(!k); if (k) { setLink(""); onJoin(k); } }}>
               <input value={link} onChange={(e) => { setLink(e.target.value); setBad(false); }} placeholder="Paste it here" aria-label="Invite link" autoCapitalize="none" autoCorrect="off" spellCheck={false} />

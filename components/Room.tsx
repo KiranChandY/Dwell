@@ -20,7 +20,7 @@ import { useVoice, MAX_LIVE, REACTIONS } from "@/lib/voice";
 import { setReminders } from "@/lib/remind";
 import { getPassage, type Verse, type Translation } from "@/lib/passage";
 import {
-  KINDS, leaveRoom, setRoom, removeMember, muteMember, setSpeaker, roomHere, roomNotify, setRoomNotify, setRoomStart, callRoom,
+  KINDS, leaveRoom, setRoom, removeMember, muteMember, setSpeaker, roomHere, roomNotify, setRoomNotify, callRoom,
   sendMessage, removeMessage, addPrayer, removePrayer, setPrayed, report, blocked, block, useRoom, why,
   type Person, type Room, type Prayer, type Message,
 } from "@/lib/rooms";
@@ -45,7 +45,6 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
   const [snap, setSnap] = useState<Snap>("mid");
   const [menu, setMenu] = useState(false);
   const [invite, setInvite] = useState(false);
-  const [timing, setTiming] = useState(false);
   const [picker, setPicker] = useState(false);
   const [seen, setSeen] = useState(0);                              // chat read so far
   const [notifyOn, setNotifyOn] = useState<boolean | null>(null);
@@ -261,7 +260,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
             {!ended && notifyOn !== null && (
               <label className="toggle rm-notify">
                 <Bell size={20} />
-                <span className="toggle-text"><strong>Notifications for this room</strong><small>When it is about to start, or the host starts it</small></span>
+                <span className="toggle-text"><strong>Notifications for this room</strong><small>When the host says you’re starting</small></span>
                 <input type="checkbox" checked={notifyOn} onChange={(e) => { const v = e.target.checked; setNotifyOn(v); setRoomNotify(room.id, v).catch((er) => { setNotifyOn(!v); say(why(er)); }); }} />
                 <span className="switch" aria-hidden />
               </label>
@@ -271,8 +270,6 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
                 <Bell size={20} /><span><strong>Let everyone know we’re starting</strong><small>A notification to the people in this room</small></span></button>
               {stage.length > 1 && <button className="pf-row" onClick={() => { setMenu(false); V.hostSend("muteall"); say("All other microphones are off. They can unmute when it’s their turn."); }}>
                 <MicOff size={20} /><span><strong>Turn off all microphones</strong><small>Except yours</small></span></button>}
-              <button className="pf-row" onClick={() => { setMenu(false); setTiming(true); }}>
-                <CalendarBlank size={20} /><span><strong>Start time</strong><small>{soon ? when(soon) : "Not set"}</small></span></button>
               <button className="pf-row" onClick={() => { setMenu(false); tryDo(() => setRoom(room.id, { locked: !room.locked }), room.locked ? "Room unlocked" : "Room locked: no one new can join"); }}>
                 {room.locked ? <LockOpen size={20} /> : <LockIcon size={20} />}<span><strong>{room.locked ? "Unlock the room" : "Lock the room"}</strong><small>{room.locked ? "Let new people join again" : "Stop anyone new from joining"}</small></span></button>
               <button className="pf-row danger" onClick={() => { if (confirm("End this room for everyone? No one can speak or post after it ends.")) { setMenu(false); tryDo(() => setRoom(room.id, { ended: true }), "Room ended"); } }}>
@@ -320,7 +317,6 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
         );
       })()}
 
-      {timing && <StartSheet room={room} onClose={() => setTiming(false)} onSaved={(msg) => { setTiming(false); say(msg); R.refresh(); }} />}
       {reporting && <ReportSheet room={room.id} t={reporting} onClose={() => setReporting(null)} onSent={() => { setReporting(null); say("Thank you. We’ll look at it."); }} />}
       {toasts}
     </div>
@@ -345,31 +341,6 @@ function Pinned({ room, tr, isHost, host, onOpen }: { room: Room; tr: Translatio
       </button>
       {at && <p><Avatar p={host} size={24} /> Shared by {isHost ? "you" : host?.name ?? "the host"}</p>}
     </div>
-  );
-}
-
-/** the host sets when the room starts; members are told about 10 minutes before */
-function StartSheet({ room, onClose, onSaved }: { room: Room; onClose: () => void; onSaved: (msg: string) => void }) {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const local = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const set = room.starts_at && new Date(room.starts_at) > new Date();
-  const [at, setAt] = useState(set ? local(new Date(room.starts_at!)) : "");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const save = async (d: Date | null) => {
-    setBusy(true); setErr("");
-    try { await setRoomStart(room.id, d); onSaved(d ? `Starts ${when(d.toISOString())}` : "Start time cleared"); } catch (e) { setErr(why(e)); } finally { setBusy(false); }
-  };
-  const ok = !!at && new Date(at) > new Date();
-  return (
-    <Sheet title="Start time" onClose={onClose}>
-      <label className="rm-field"><span>When does it start?</span>
-        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Start time" /></label>
-      <p className="ss-note">People in the room who have notifications on get a reminder about 10 minutes before.</p>
-      {err && <p className="rm-err" role="alert">{err}</p>}
-      <button className="ss-primary" disabled={!ok || busy} onClick={() => save(new Date(at))}>{busy ? "Saving…" : "Save"}</button>
-      {set && <button className="ss-secondary" disabled={busy} onClick={() => save(null)}>Clear the start time</button>}
-    </Sheet>
   );
 }
 

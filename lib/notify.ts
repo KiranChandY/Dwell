@@ -1,6 +1,6 @@
 "use client";
 /**
- * Phone notifications (web push): when a room is about to start, or its host starts it.
+ * Phone notifications (web push): when a room's host says it is starting.
  * The database decides who gets them (supabase/migrations) and sends them through /api/push.
  * On iPhone and iPad, web notifications work only in the app added to the Home Screen (iOS 16.4 and later).
  */

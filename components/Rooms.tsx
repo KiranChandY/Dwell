@@ -187,15 +187,13 @@ export function CreateSheet({ open = false, onClose, onMade }: { open?: boolean;
   const [kind, setKind] = useState<RoomKind>(open ? "study" : "prayer");
   const [pub, setPub] = useState(open);
   const [about, setAbout] = useState("");
-  const [later, setLater] = useState(false);
-  const [at, setAt] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [made, setMade] = useState<Room | null>(null);
-  const ok = name.trim().length >= 2 && (!later || (at && new Date(at) > new Date()));
+  const ok = name.trim().length >= 2;
   const go = async () => {
     setBusy(true); setErr("");
-    try { setMade(await createRoom(name.trim(), kind, later ? new Date(at) : null, pub, about)); } catch (e) { setErr(why(e)); } finally { setBusy(false); }
+    try { setMade(await createRoom(name.trim(), kind, pub, about)); } catch (e) { setErr(why(e)); } finally { setBusy(false); }
   };
   if (made) return <Sheet title="Your room is ready" onClose={() => onMade(made)}><InviteBox room={made} /><button className="ss-primary" onClick={() => onMade(made)}>Go to the room</button></Sheet>;
   return (
@@ -216,10 +214,6 @@ export function CreateSheet({ open = false, onClose, onMade }: { open?: boolean;
               <I size={20} /><strong>{KINDS[k].label}</strong><small>{KINDS[k].sub}</small></button>;
           })}
         </div>
-      </div>
-      <div className="rm-field"><span>When</span>
-        <div className="ss-seg"><button className={!later ? "on" : ""} onClick={() => setLater(false)}>Now</button><button className={later ? "on" : ""} onClick={() => setLater(true)}>Later</button></div>
-        {later && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label="Start time" />}
       </div>
       {err && <p className="rm-err" role="alert">{err}</p>}
       <button className="ss-primary" disabled={!ok || busy} onClick={go}>{busy ? "Creating…" : "Create room"}</button>

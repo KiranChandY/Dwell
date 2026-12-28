@@ -72,8 +72,8 @@ export async function saveMe(p: { name: string; avatar: AvatarKey; bio: string; 
 export async function myRooms(): Promise<Room[]> {
   return must(await db().from("dw_rooms").select("*").order("ended").order("created_at", { ascending: false }).limit(60)) as Room[];
 }
-export async function createRoom(name: string, kind: RoomKind, starts: Date | null, isPublic: boolean, about: string): Promise<Room> {
-  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_starts: starts?.toISOString() ?? null, p_public: isPublic, p_about: (isPublic && about.trim()) || null })) as Room;
+export async function createRoom(name: string, kind: RoomKind, isPublic: boolean, about: string): Promise<Room> {
+  return must(await db().rpc("dw_create_room", { p_name: name, p_kind: kind, p_public: isPublic, p_about: (isPublic && about.trim()) || null })) as Room;
 }
 export async function previewRoom(code: string): Promise<Preview | null> {
   const rows = must(await db().rpc("dw_room_preview", { p_code: code })) as Preview[];
@@ -97,7 +97,6 @@ export async function setRoom(id: string, v: { passage?: string; locked?: boolea
 }
 export async function roomNotify(id: string) { return !!must(await db().rpc("dw_room_notify", { p_room: id })); }
 export async function setRoomNotify(id: string, on: boolean) { must(await db().rpc("dw_set_room_notify", { p_room: id, p_on: on })); }
-export async function setRoomStart(id: string, at: Date | null) { must(await db().rpc("dw_set_room_start", { p_room: id, p_starts: at?.toISOString() ?? null })); }
 export async function callRoom(id: string) { must(await db().rpc("dw_room_call", { p_room: id })); }
 export async function removeMember(room: string, user: string) { must(await db().rpc("dw_remove_member", { p_room: room, p_user: user })); }
 export async function muteMember(room: string, user: string, muted: boolean) { must(await db().rpc("dw_mute_member", { p_room: room, p_user: user, p_muted: muted })); }

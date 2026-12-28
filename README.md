@@ -15,7 +15,7 @@ site, database and accounts.
 - **Read together**: the host steps through a passage (WEB or KJV) and it changes on every screen. "See it on the map" opens it in Bible Atlas.
 - **Voice**: up to 8 speakers and about 20 people live at once, sent directly between phones. Nothing is recorded. The host can turn microphones off, move someone back to listening, or mute them.
 - **Safety**: private by default, no private messages, no email addresses, links, phone numbers or money requests; hosts can mute, remove, lock and end; anyone can report or block.
-- **Notifications**: when a room is about to start, or the host starts it.
+- **Notifications**: when the host says a room is starting.
 
 ## Built with
 
