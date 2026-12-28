@@ -2,8 +2,9 @@
  * People's characters: the twenty the app's designer drew, used as drawn (public/people/1.webp to 20.webp, with a
  * head-and-shoulders picture beside each). Standing is that picture. For sitting and walking, each has a sheet
  * (1-move.webp to 20-move.webp): the upper body as drawn, and bent legs made to match in the same colours and shoes,
- * one pair sitting and twelve steps of a walk. Each is drawn from one angle, facing right; facing left is the same
- * picture mirrored, and there is no back view. What a gesture means is shown by a small badge beside the head.
+ * one pair sitting and twelve steps of a walk. A second sheet (1-hold.webp to 20-hold.webp) is the upper body holding
+ * an open Bible, and with hands together in prayer, standing and sitting. Each is drawn from one angle, facing right; facing left is the same
+ * picture mirrored, and there is no back view. What any other gesture means is shown by a small badge beside the head.
  *
  * A character is a Look, saved as JSON on the person's profile: which of the twenty it is.
  */
@@ -63,6 +64,8 @@ const K = 50 / 484; // picture pixels to art pixels: the tallest is 50 high
 /** the sheets: the size of a pair of legs, where the hips are in it, the size of an upper body, and for each person
  *  how far down the hips are when sitting and the lowest point of each pair (sitting, then the twelve steps) */
 const { cell: [CW, CH], at: [HX, HY], body: [BW, BH], who: WHO } = moves;
+/** the holding sheets: one upper body's size, and where the gap between the legs and the line under the hands meet in it */
+const GW = 264, GH = 384, GX = 146, GY = 373;
 /** each picture at full, half, quarter and eighth size, so a small figure stays smooth */
 const ART = new Map<string, CanvasImageSource[] | null>();
 function art(name: string) {
@@ -107,6 +110,7 @@ const PATHS = new Map<Act, Path2D>();
  */
 export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y: number, { face = 1, act = "idle", t = 0, sit = false }: { face?: 1 | -1; act?: Act; t?: number; sit?: boolean }) {
   const p = PEOPLE[l.c], a = art(`${l.c + 1}`), sheet = art(`${l.c + 1}-move`);
+  const held = act === "read" || act === "pray" ? art(`${l.c + 1}-hold`) : null;
   if (!p || !a) return;
   const m = ctx.getTransform(), size = Math.hypot(m.a, m.b) * K; // screen pixels to a picture pixel
   let n = 0; while (n < a.length - 1 && size <= 1 / 2 ** (n + 1)) n++;
@@ -129,19 +133,22 @@ export function drawPerson(ctx: CanvasRenderingContext2D, l: Look, x: number, y:
   const bent = step >= 0 ? sheet : null, me = WHO[l.c];
   const hips = sit ? me[0] : p.cut - 66, drop = bent ? p.foot + (sit ? LOW : 0) - hips - me[step + 1] : 0;
 
+  const holds = sit && !bent ? null : held;
+
   ctx.save();
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
   ctx.translate(x, y); ctx.scale(K * face, K); ctx.translate(-p.ax, -p.foot);
   if (bent) {
     ctx.translate(sit ? BACK : 0, drop);
-    part(bent, (step % 4) * CW, BH + (step >> 2) * CH, CW, CH, p.split - 2 - HX, hips);
-  } else part(a, 0, p.cut - 14, p.w, p.h - p.cut + 14);
+    part(bent, (step % 4) * CW, BH + (step >> 2) * CH, CW, CH - 5, p.split - 2 - HX, hips);
+  } else { const from = holds ? p.cut : p.cut - 14; part(a, 0, from, p.w, p.h - from); }
   const turn = sit ? me[0] + 20 : p.cut;
   ctx.translate(p.ax, turn - up); ctx.rotate(lean); ctx.scale(1, grow); ctx.translate(-p.ax, -turn);
-  if (bent) part(bent, sit ? 0 : BW, 0, Math.min(p.w, BW), BH, 0, 0); else part(a, 0, 0, p.w, p.cut);
+  if (holds) part(holds, act === "pray" ? GW : 0, sit ? GH : 0, GW - 1, GH - 1, p.split - GX, p.cut - GY);
+  else if (bent) part(bent, sit ? 0 : BW, 0, Math.min(p.w, BW), BH, 0, 0); else part(a, 0, 0, p.w, p.cut);
   ctx.restore();
 
-  const b = BADGE[act]; if (!b) return;
+  const b = BADGE[act]; if (!b || holds) return;
   let d = PATHS.get(act); if (!d) { d = new Path2D(b.d); PATHS.set(act, d); }
   ctx.save();
   ctx.translate(x + face * 18, y - (sit ? 42 : 45) + 0.6 * s(1600));
