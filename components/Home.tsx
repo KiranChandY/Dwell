@@ -7,7 +7,8 @@ import { Discover, KIND_EM } from "./Discover";
 import { RoomCard, cardOf, inside, type CardOf } from "./RoomCard";
 import Community, { CreateGroupSheet, GROUP_EM } from "./Community";
 import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, Church, UserIcon, Users, ArrowUp, ArrowFewer, Search, Flag, type Icon } from "./icons";
-import { ReadSheet, RemindersSwitch } from "./Remind";
+import { AloneSheet } from "./Alone";
+import { psalm, ReadSheet, RemindersSwitch } from "./Remind";
 import { Faces, NudgeIn, NudgeSheet } from "./Nudge";
 import { answer, finish, type Reminder } from "@/lib/remind";
 import { keyIn, putAway, type Invite } from "@/lib/invite";
@@ -34,7 +35,7 @@ function Card({ title, icon, more, children, className = "" }: { title?: ReactNo
 }
 const Legend = ({ none }: { none?: boolean }) => <ul className="legend">{KINDS_OF.map((k) => <li key={k}><i style={{ background: WHAT[k].color }} />{WHAT[k].label}</li>)}{none && <li><i className="hatch" />Quiet</li>}</ul>;
 
-type P = { d: Lately; uid: string; me: Person; go: (t: HomeTab) => void; onOpen: (id: string) => void; /** into a room: one of mine, or one in a community of mine */ onEnter: (id: string) => void; onCreate: (first?: string) => void; onCreateGroup: () => void; onDiscover: () => void; pray: (p: Prayer) => void; friends: Person[]; onNudge: (who?: string) => void; onRead: (r: Reminder) => void; /** answers a nudge, or with null puts it away */ onAnswer: (r: Reminder, how: "back" | "prayed" | "did_read" | "join" | null) => void };
+type P = { d: Lately; uid: string; me: Person; go: (t: HomeTab) => void; onOpen: (id: string) => void; /** into a room: one of mine, or one in a community of mine */ onEnter: (id: string) => void; onCreate: (first?: string) => void; onCreateGroup: () => void; onDiscover: () => void; /** today's psalm and prayer */ onAlone: () => void; pray: (p: Prayer) => void; friends: Person[]; onNudge: (who?: string) => void; onRead: (r: Reminder) => void; /** answers a nudge, or with null puts it away */ onAnswer: (r: Reminder, how: "back" | "prayed" | "did_read" | "join" | null) => void };
 
 export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen: openRoom, onJoin, onFind, onReports, onSettings, create, onCreateShown }: {
   uid: string; me: Person; tr: Translation; tab: HomeTab; setTab: (t: HomeTab) => void; /** the community being looked at */ group: string | null; setGroup: (id: string | null) => void; onOpen: (id: string) => void; onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; onReports: () => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void;
@@ -55,6 +56,7 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
     setBusy((s) => { const x = new Set(s); x.delete(p.id); return x; });
   };
   const [nudging, setNudging] = useState<{ who?: string } | null>(null);
+  const [alone, setAlone] = useState(false);
   const [reading, setReading] = useState<Reminder | null>(null);
   const [toast, setToast] = useState("");
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(""), 3600); return () => window.clearTimeout(t); }, [toast]);
@@ -77,7 +79,7 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
     openRoom(id);
   };
   const go = (t: HomeTab) => { setGroup(null); setTab(t); document.querySelector(".home")?.scrollTo(0, 0); };
-  const props = d && { d, uid, me, go, onOpen, onEnter, onCreate: (first?: string) => setCreating(first ?? "invite"), onCreateGroup: () => setFounding(true), onDiscover: () => { setFound(true); go("rooms"); }, pray, friends, onAnswer, onRead: setReading, onNudge: (who?: string) => setNudging({ who }) };
+  const props = d && { d, uid, me, go, onOpen, onEnter, onCreate: (first?: string) => setCreating(first ?? "invite"), onCreateGroup: () => setFounding(true), onDiscover: () => { setFound(true); go("rooms"); }, onAlone: () => setAlone(true), pray, friends, onAnswer, onRead: setReading, onNudge: (who?: string) => setNudging({ who }) };
   return (
     <div className="home has-tabs" aria-label="Dwell">
       {tab === "today" && <Sky />}
@@ -94,6 +96,7 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
       </nav>
       {nudging && d && <NudgeSheet people={friends} first={nudging.who} me={me} tr={tr} resting={d.resting} onClose={() => setNudging(null)} onSent={refresh} onRoom={(id) => { setNudging(null); openRoom(id); }} />}
       {reading && <ReadSheet passage={reading.passage!} tr={tr} onClose={() => setReading(null)} onDone={() => onAnswer(reading, "did_read")} />}
+      {alone && <AloneSheet tr={tr} onClose={() => setAlone(false)} onDone={async () => { setAlone(false); setToast("You prayed today 🔥"); await refresh(); }} />}
       {toast && createPortal(<div className="rm-toast high" role="status">{toast}</div>, document.body)}
       {creating && d && <CreateSheet me={me} groups={d.rooms.filter((r) => r.is_group && !r.ended)} first={creating} onClose={() => setCreating(null)} onMade={(r) => { setCreating(null); openRoom(r.id); }} />}
       {founding && <CreateGroupSheet onClose={() => setFounding(false)} onMade={(r) => { setFounding(false); setGroup(r.id); }} />}
@@ -102,16 +105,16 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
 }
 
 /* ───────────── today ───────────── */
-function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCreate, onCreateGroup, onDiscover, pray, friends, onNudge, onRead, onAnswer }: P & { onFind: (r: PublicRoom) => void; onJoin: (key: string) => void; onNotNow: (i: Invite) => void }) {
+function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCreate, onCreateGroup, onDiscover, onAlone, pray, friends, onNudge, onRead, onAnswer }: P & { onFind: (r: PublicRoom) => void; onJoin: (key: string) => void; onNotNow: (i: Invite) => void }) {
   const today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid && e.kind === "prayed"), open = d.rooms.filter((r) => !r.ended), groups = open.filter((r) => r.is_group);
   const next = open.filter(later).sort((a, b) => later(a) - later(b))[0];
-  const [kind, setKind] = useState<RoomKind | null>(null), [all, setAll] = useState(false);
+  const [kind, setKind] = useState<RoomKind | null>(null), [all, setAll] = useState(false), [pasting, setPasting] = useState(false);
   const asks = d.prayers.filter((p) => p.author !== uid && !d.prayed.has(p.id) && open.some((r) => r.id === p.room_id));
   const mineToday = mine.filter((e) => e.t >= today).length, words = d.events.filter((e) => e.kind === "said" && e.t >= today).length;
   const asked = d.invites[0];
   const nudge = d.reminders[0], from = nudge ? [...new Set(d.reminders.filter((r) => r.kind === nudge.kind && r.passage === nudge.passage).map((r) => d.people[r.from_user]?.name ?? "A friend"))] : [];
   const names = from.length > 2 ? `${from[0]} and ${from.length - 1} others` : from.join(" and ");
-  const s = streak(d.events, uid);
+  const s = streak(d, uid);
   // rooms with people in them: mine and my communities' first, then public ones; then those starting within a day, and a quick room that has just emptied.
   // Rooms from before that nobody is in are under Communities.
   type Item = CardOf & { tap: () => void; rank: number; sort: number };
@@ -138,7 +141,7 @@ function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCr
     <>
       <header className="top">
         <button className="top-me" onClick={() => go("you")} aria-label="You"><Avatar p={me} size={48} /></button>
-        <button className="chip big" onClick={() => onCreate()}><PlusIcon size={20} /> New room</button>
+        {open.length > 0 && <button className="chip big" onClick={() => onCreate()}><PlusIcon size={20} /> New room</button>}
       </header>
       {!open.length ? <h1 className="say">Welcome, {me.name}<span>. Pray and read the Bible with</span> <E>⛪</E>your people<span>.</span></h1> : <h1 className="say">
         <span>Today: </span>{said.map(([em, text], i) => <Fragment key={em}>{i > 0 && <span>{i === said.length - 1 ? " and " : ", "}</span>}<E>{em}</E>{text}</Fragment>)}<span>.</span>
@@ -167,21 +170,28 @@ function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCr
         {shown.filter((x) => !x.here).map(room)}
         {feed.length > SHOW && <button className="link fr-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer rooms" : `See all ${feed.length} rooms`}</button>}
         {kind && !feed.length && <section className="card wide"><p className="none">No {KINDS[kind].label.toLowerCase()} rooms right now.</p></section>}
-        {!all_.length && <section className="card now">
-            <strong className="big">{open.length ? "No one is in a room" : "Gather your people"}</strong>
-            <p>{open.length ? "Start one, and pray or read together now." : "Create a community for your church, small group or family. Or start a quick room."}</p>
-            <button className="ss-primary" onClick={() => open.length ? onCreate(groups[0]?.id) : onCreateGroup()}><PlusIcon size={20} /> {open.length ? "Start a room" : "Create a community"}</button>
-            {!open.length && <><button className="link" onClick={() => onCreate()}>Start a quick room</button><button className="link" onClick={() => go("rooms")}>I have an invite link</button></>}
-        </section>}
+        {!open.length ? <Card title="Who do you want to pray with?" className="wide first">
+            <ul className="rows">{([["⛪", "My church or group", "Make a place for your people", onCreateGroup], ["💌", "A friend", "Open a room and send them the link", () => onCreate()], ["🔗", "I have an invite", "Paste the link you were sent", () => setPasting(true)]] as const).map(([em, t, x, f]) => (
+              <li key={t}><button className="row" onClick={f}><span className="row-pic em" aria-hidden>{em}</span><span className="row-main wrap"><strong>{t}</strong><small>{x}</small></span><ChevronRight size={20} /></button></li>))}</ul>
+          </Card>
+          : !all_.length && <section className="card now">
+            <strong className="big">No one is in a room</strong>
+            <p>Start one, and pray or read together now.</p>
+            <button className="ss-primary" onClick={() => onCreate(groups[0]?.id)}><PlusIcon size={20} /> Start a room</button>
+          </section>}
+        {pasting && <Sheet title="I have an invite" onClose={() => setPasting(false)}><PasteLink onJoin={(k) => { setPasting(false); onJoin(k); }} /></Sheet>}
         {friends.length > 0 && <Card title="Nudge a friend" icon="👋" className="wide"><Faces people={friends.slice(0, 20)} resting={d.resting} onPick={onNudge} /></Card>}
-        <button className="card flame-row" onClick={() => go("you")}>
+        {s.days.has(today) ? <button className="card flame-row" onClick={() => go("you")}>
           <span className="flame-ic"><Flame size={20} fill="currentColor" /></span>
-          <span>{s.now ? <strong>{n(s.now, "day")}</strong> : <strong className="off">Start a streak</strong>}<small>{s.now ? "Praying for someone, in a row" : "Pray for one request today"}</small></span><ChevronRight size={20} />
-        </button>
-        <button className="card flame-row" onClick={onDiscover}>
+          <span><strong>{n(s.now, "day")}</strong><small>Praying, in a row</small></span><ChevronRight size={20} />
+        </button> : <button className="card flame-row" onClick={onAlone}>
+          <span className="flame-ic"><Flame size={20} fill="currentColor" /></span>
+          <span>{s.now ? <strong>{n(s.now, "day")}</strong> : <strong className="off">Pray on your own</strong>}<small>{s.now ? `Pray with ${psalm()} to keep it going` : `${psalm()} and a short prayer`}</small></span><ChevronRight size={20} />
+        </button>}
+        {d.found > 0 && <button className="card flame-row" onClick={onDiscover}>
           <span className="flame-ic find-ic"><Search size={20} /></span>
           <span><strong className="off">Discover</strong><small>Public communities and Bible studies</small></span><ChevronRight size={20} />
-        </button>
+        </button>}
       </div>
     </>
   );
@@ -196,9 +206,21 @@ function RoomRows({ d, rooms, onOpen }: { d: Lately; rooms: Room[]; onOpen: (id:
       {!r.is_group && <span className="faces">{who.slice(0, 3).map((m) => <Avatar key={m.user_id} p={d.people[m.user_id]} size={32} />)}</span>}<ChevronRight size={16} /></button></li>;
   })}</ul>;
 }
+/** for a link that opened somewhere else */
+function PasteLink({ onJoin }: { onJoin: (code: string) => void }) {
+  const [link, setLink] = useState(""), [bad, setBad] = useState(false);
+  return (
+    <>
+      <form className="rm-code" onSubmit={(e) => { e.preventDefault(); const k = keyIn(link); setBad(!k); if (k) { setLink(""); onJoin(k); } }}>
+        <input value={link} onChange={(e) => { setLink(e.target.value); setBad(false); }} placeholder="Paste it here" aria-label="Invite link" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+        <button type="submit" disabled={!link.trim()}>Join</button>
+      </form>
+      {bad ? <small className="rm-err" role="alert">That doesn’t look like a Dwell invite link. Copy the whole link and paste it again.</small> : <small>Tapping a link works too. Pasting is for when it opens somewhere else.</small>}
+    </>
+  );
+}
 function RoomsTab({ d, onOpen, onCreate, onCreateGroup, onJoin, onFind, found, setFound }: P & { onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; found: boolean; setFound: (v: boolean) => void }) {
   const [past, setPast] = useState(false);
-  const [link, setLink] = useState(""), [bad, setBad] = useState(false);
   const open = d.rooms.filter((r) => !r.ended), ended = d.rooms.filter((r) => r.ended), groups = open.filter((r) => r.is_group), rooms = open.filter((r) => !r.is_group && !r.group_id);
   const live = d.live.filter((r) => r.here.length).length;
   return (
@@ -209,14 +231,10 @@ function RoomsTab({ d, onOpen, onCreate, onCreateGroup, onJoin, onFind, found, s
         {groups.length > 0 && <p className="say small"><E>{GROUP_EM}</E>{n(groups.length, "community", "communities")}<span>{live ? "," : "."}</span>{live > 0 && <> <E>🏡</E>{n(live, "room")} <span>live now.</span></>}</p>}
         <div className="deck">
           {groups.length ? <Card title="Your communities" icon={GROUP_EM}><RoomRows d={d} rooms={groups} onOpen={onOpen} /><button className="ss-secondary" onClick={onCreateGroup}><PlusIcon size={20} /> Create a community</button></Card>
-            : <section className="card now"><strong className="big">Gather your people</strong><p>A community is for your church, small group or family. Invite them once, and they can join every room you open together.</p><button className="ss-primary" onClick={onCreateGroup}><PlusIcon size={20} /> Create a community</button><button className="link" onClick={() => setFound(true)}>Find a public one</button></section>}
+            : <section className="card now"><strong className="big">Gather your people</strong><p>A community is for your church, small group or family. Invite them once, and they can join every room you open together.</p><button className="ss-primary" onClick={onCreateGroup}><PlusIcon size={20} /> Create a community</button>{d.found > 0 && <button className="link" onClick={() => setFound(true)}>Find a public one</button>}</section>}
           {rooms.length > 0 && <Card title="Other rooms" icon="🏡"><RoomRows d={d} rooms={rooms} onOpen={onOpen} /></Card>}
           <Card title="Got an invite link?" icon="💌">
-            <form className="rm-code" onSubmit={(e) => { e.preventDefault(); const k = keyIn(link); setBad(!k); if (k) { setLink(""); onJoin(k); } }}>
-              <input value={link} onChange={(e) => { setLink(e.target.value); setBad(false); }} placeholder="Paste it here" aria-label="Invite link" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-              <button type="submit" disabled={!link.trim()}>Join</button>
-            </form>
-            {bad ? <small className="rm-err" role="alert">That doesn’t look like a Dwell invite link. Copy the whole link and paste it again.</small> : <small>Tapping a link works too. Pasting is for when it opens somewhere else.</small>}
+            <PasteLink onJoin={onJoin} />
           </Card>
           {ended.length > 0 && <Card title="Ended" icon="🍂" more={<button className="link" aria-expanded={past} onClick={() => setPast(!past)}>{past ? "Hide" : `Show ${ended.length}`}</button>}>{past && <RoomRows d={d} rooms={ended} onOpen={onOpen} />}</Card>}
         </div>
@@ -226,7 +244,7 @@ function RoomsTab({ d, onOpen, onCreate, onCreateGroup, onJoin, onFind, found, s
 }
 
 /* ───────────── prayer ───────────── */
-function PrayerTab({ d, uid, onOpen, pray }: P) {
+function PrayerTab({ d, uid, onOpen, onAlone, pray }: P) {
   const [show, setShow] = useState<"asks" | "week">("asks");
   const open = new Set(d.rooms.filter((r) => !r.ended).map((r) => r.id)), roomName = (id: string) => d.rooms.find((r) => r.id === id)?.name ?? "";
   const asks = d.prayers.filter((p) => open.has(p.room_id)), left = asks.filter((p) => p.author !== uid && !d.prayed.has(p.id)).length;
@@ -235,9 +253,9 @@ function PrayerTab({ d, uid, onOpen, pray }: P) {
       <header className="top"><h1>Prayer</h1></header>
       <div className="ss-seg"><button className={show === "asks" ? "on" : ""} aria-pressed={show === "asks"} onClick={() => setShow("asks")}>Requests</button><button className={show === "week" ? "on" : ""} aria-pressed={show === "week"} onClick={() => setShow("week")}>Your week</button></div>
       {show === "week" ? <Week d={d} uid={uid} /> : <>
-        <p className="say small"><E>🙏</E>{n(asks.length, "request")} <span>shared with you,</span> <E>🌅</E>{left} <span>you haven’t prayed for yet.</span></p>
+        {asks.length > 0 && <p className="say small"><E>🙏</E>{n(asks.length, "request")} <span>shared with you,</span> <E>🌅</E>{left} <span>you haven’t prayed for yet.</span></p>}
         <div className="deck one">
-          {!asks.length && <Card><p className="none">When someone in your communities or rooms shares a request, it shows here.</p></Card>}
+          {!asks.length && <section className="card now">{d.alone.includes(dayOf(Date.now())) ? <><strong className="big">You prayed today 🔥</strong><p>When someone in your communities or rooms asks for prayer, it shows here.</p><button className="link" onClick={onAlone}>Read {psalm()} again</button></> : <><strong className="big">Pray with {psalm()}</strong><p>When someone in your communities or rooms asks for prayer, it shows here. Until then, here is a psalm and a short prayer for today.</p><button className="ss-primary" onClick={onAlone}><HandsPraying size={20} /> Pray now</button></>}</section>}
           {asks.map((p) => (
             <section key={p.id} className="card request">
               <header>{p.author ? <Avatar p={d.people[p.author]} size={40} /> : <span className="rm-av anon" style={{ width: 40, height: 40 }}><HandsPraying size={20} /></span>}<span><strong>{p.author === uid ? "You" : p.author ? d.people[p.author]?.name ?? "Someone" : "Anonymous"}</strong><small>{ago(new Date(p.created_at).getTime())}</small></span></header>
@@ -285,7 +303,7 @@ function Week({ d, uid }: { d: Lately; uid: string }) {
 }
 
 /* ───────────── people ───────────── */
-function PeopleTab({ d, uid, onOpen, onNudge }: P) {
+function PeopleTab({ d, uid, onOpen, onNudge, onCreateGroup }: P) {
   const [all, setAll] = useState(false);
   const [who, setWho] = useState<string | null>(null);
   const today = dayOf(Date.now()), days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
@@ -294,8 +312,10 @@ function PeopleTab({ d, uid, onOpen, onNudge }: P) {
     .sort((a, b) => (b.last?.t ?? 0) - (a.last?.t ?? 0)), [d, uid]);
   const lately = list.filter((x) => x.last && x.last.t > Date.now() - 2 * DAY);
   const peak = Math.max(1, ...list.flatMap((x) => days.map((t) => x.week.filter((e) => dayOf(e.t) === t).length)));
-  const chosen = list.find((x) => x.p.user_id === who);
-  if (!list.length) return <><header className="top"><h1>People</h1></header><Card><p className="none">People you share a private room or community with show here. Invite someone to one of yours.</p></Card></>;
+  const chosen = list.find((x) => x.p.user_id === who), groups = d.rooms.filter((r) => r.is_group && !r.ended);
+  if (!list.length) return <><header className="top"><h1>People</h1></header><div className="deck"><section className="card now"><strong className="big">No friends here yet</strong>
+    {groups[0] ? <><p>Share the link to {groups[0].name}. Whoever joins it shows here, and you can nudge each other.</p><button className="ss-primary" onClick={() => onOpen(groups[0].id)}>Open {groups[0].name}</button></>
+      : <><p>People you share a private room or community with show here, and you can nudge each other.</p><button className="ss-primary" onClick={onCreateGroup}><PlusIcon size={20} /> Create a community</button></>}</section></div></>;
   return (
     <>
       <header className="top"><h1>People</h1><button className="chip big" onClick={() => onNudge()}><span className="em" aria-hidden>👋</span> Nudge</button></header>
@@ -321,12 +341,12 @@ function PeopleTab({ d, uid, onOpen, onNudge }: P) {
 }
 
 /* ───────────── you ───────────── */
-function You({ d, uid, me, go, onReports, onSettings }: P & { onReports: () => void; onSettings: () => void }) {
-  const s = streak(d.events, uid), today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid);
+function You({ d, uid, me, onAlone, onReports, onSettings }: P & { onReports: () => void; onSettings: () => void }) {
+  const s = streak(d, uid), today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid);
   const c = (k: Kind) => mine.filter((e) => e.kind === k).length, groups = d.rooms.filter((r) => !r.ended && r.is_group);
-  const met = new Set(d.members.map((m) => m.user_id)).size - 1;
+  const met = new Set(d.members.map((m) => m.user_id).filter((u) => u !== uid)).size;
   const badges: [string, string, string, number, number][] = [
-    ["First prayer", "Pray for a request", "🙏", c("prayed"), 1], ["Open heart", "Share a request", "🕊️", c("asked"), 1], ["Host", "Create a room", "🏡", d.rooms.filter((r) => r.host === uid).length, 1],
+    ["First prayer", "Pray today", "🙏", s.days.size, 1], ["Open heart", "Share a request", "🕊️", c("asked"), 1], ["Host", "Create a room", "🏡", d.rooms.filter((r) => r.host === uid).length, 1],
     ["Gathered", "Meet 5 people", "🤝", met, 5], ["Faithful", "Pray 7 days in a row", "🔥", s.best, 7], ["Intercessor", "Pray for 25 requests", "🌅", c("prayed"), 25],
   ];
   const got = badges.filter((b) => b[3] >= b[4]).length;
@@ -345,10 +365,10 @@ function You({ d, uid, me, go, onReports, onSettings }: P & { onReports: () => v
           <span><strong className="off">Reports</strong><small>{d.reports ? `${n(d.reports, "report")} to read` : "Nothing to read"}</small></span><ChevronRight size={20} />
         </button>}
         <Card title="Streak" icon="🔥">
-          <div className="streak"><strong>{n(s.now, "day")}</strong><p>Praying for someone, in a row</p>
+          <div className="streak"><strong>{n(s.now, "day")}</strong><p>Praying, in a row</p>
             <ol>{Array.from({ length: 7 }, (_, i) => { const t = addDays(today, i - 6), on = s.days.has(t); return <li key={t} className={on ? "on" : t === today ? "open" : ""}><Flame size={32} fill={on || t !== today ? "currentColor" : undefined} /><small>{new Date(t).toLocaleDateString([], { weekday: "short" })}</small></li>; })}</ol></div>
           <dl><div><dt>Current</dt><dd>{n(s.now, "day")}</dd></div><div><dt>Best</dt><dd>{n(s.best, "day")}</dd></div><div><dt>In all</dt><dd>{n(s.days.size, "day")}</dd></div></dl>
-          {!s.days.has(today) && <button className="ss-secondary" onClick={() => go("prayer")}>Pray for a request</button>}
+          {!s.days.has(today) && <button className="ss-secondary" onClick={onAlone}><HandsPraying size={20} /> Pray with {psalm()}</button>}
         </Card>
         <Card title="Badges" icon="🏅" more={<small>{got} of {badges.length}</small>}>
           <ul className="badges">{badges.map(([name, how, em, x, goal]) => (

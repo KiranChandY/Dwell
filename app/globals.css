@@ -270,6 +270,9 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0; fl
 .rm-toast { position: fixed; z-index: 95; left: 50%; bottom: calc(144px + var(--bottom) + var(--gap)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); padding: 12px var(--s3); border-radius: 24px; background: var(--ink); color: var(--ground); font: var(--t-detail); font-weight: 500; box-shadow: var(--cast); animation: fadeIn .3s; } .rm-toast.high { bottom: calc(172px + var(--bottom) + var(--gap)); }
 
 /* ─── motion ─── */
+/* ─── first steps ─── */
+.first .row { min-height: 72px; } .alone { display: grid; gap: 8px; padding: var(--s2); border-radius: var(--r2); background: var(--flame-bg); } .alone strong { font: var(--t-strong); }
+.inv-from { display: flex; align-items: center; gap: 12px; } .inv-from strong, .inv-from small { display: block; }
 /* ─── nudges ─── */
 .nd-faces { gap: 4px; } .nd-faces li { flex-basis: 80px; } .nd-face { position: relative; line-height: 0; transition: transform .3s var(--ease); } .nd-faces strong { font: 500 14px/20px var(--font); } .nd-faces .rest .rm-av { filter: grayscale(.8); opacity: .56; } .nd-face i { position: absolute; right: -4px; bottom: -4px; font-size: 24px; line-height: 24px; }
 .nd-faces button:active .nd-face { animation: wobble .4s; } @media (hover: hover) { .nd-faces button:hover .nd-face { transform: translateY(-4px) rotate(-4deg); } } .nd-faces.wrap { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 16px 4px; margin: 0; padding: 0; overflow: visible; }

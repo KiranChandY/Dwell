@@ -92,6 +92,15 @@ export async function previewRoom(code: string): Promise<Preview | null> {
   const rows = must(await db().rpc("dw_room_preview", { p_code: code })) as Preview[];
   return rows?.[0] ?? null;
 }
+/** what an invite link is for, before signing in; null if the link no longer works */
+export type Card = { name: string; kind: RoomKind; is_group: boolean; host_name: string | null; host_look: unknown; closed: boolean };
+export async function inviteCard(code: string): Promise<Card | null> { return (must(await db().rpc("dw_invite_card", { p_code: code })) as Card[])?.[0] ?? null; }
+/** prayed today with the day's psalm, by my own calendar */
+export async function prayAlone() {
+  const d = new Date(), day = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  const { error } = await db().from("dw_alone").insert({ day });
+  if (error && error.code !== "23505") throw error; // already counted today is fine
+}
 export async function joinRoom(code: string): Promise<string> { return must(await db().rpc("dw_join_room", { p_code: code })) as string; }
 /** public rooms, the ones with people in them first */
 export async function publicRooms(kind: RoomKind | "group" | null, search: string): Promise<PublicRoom[]> { return must(await db().rpc("dw_public_rooms", { p_kind: kind, p_search: search.trim() || null })) as PublicRoom[]; }

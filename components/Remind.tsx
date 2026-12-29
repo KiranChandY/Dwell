@@ -7,12 +7,12 @@ import { why } from "@/lib/rooms";
 import { remindersOff, setReminders } from "@/lib/remind";
 import { getPassage, type Translation, type Verse } from "@/lib/passage";
 import { refLabel } from "@/lib/refs.mjs";
-import { dayOf } from "@/lib/activity";
 
 export const chapterName = (ref: string) => { try { return refLabel(ref).replace(/^Psalms /, "Psalm "); } catch { return ref; } };
-/** a psalm for the day, to save choosing: one of the shorter ones */
-const EASY = [1, 8, 13, 15, 16, 19, 20, 23, 24, 27, 30, 32, 34, 42, 46, 51, 61, 62, 63, 67, 84, 86, 90, 91, 95, 96, 100, 103, 121, 130, 139];
-export const psalm = () => `Psalm ${EASY[new Date(dayOf(Date.now())).getDate() - 1]}`;
+/** a psalm for the day, to save choosing: short ones, one for each day of the month */
+const EASY = [1, 8, 13, 15, 16, 19, 20, 23, 24, 42, 43, 46, 61, 62, 67, 93, 95, 98, 100, 113, 117, 121, 122, 123, 125, 126, 127, 128, 130, 131, 133];
+export const psalmRef = () => `Ps.${EASY[new Date().getDate() - 1]}`;
+export const psalm = () => chapterName(psalmRef());
 
 export function ReadSheet({ passage, tr, onClose, onDone }: { passage: string; tr: Translation; onClose: () => void; onDone: () => void }) {
   const [list, setList] = useState<Verse[] | null>(null);

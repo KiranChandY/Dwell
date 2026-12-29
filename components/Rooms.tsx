@@ -23,7 +23,7 @@ import { BOOKS } from "@/lib/books.mjs";
 import { refLabel } from "@/lib/refs.mjs";
 import type { Translation } from "@/lib/passage";
 import {
-  KINDS, useMe, saveMe, createRoom, previewRoom, joinRoom, joinPublic, why,
+  KINDS, useMe, saveMe, createRoom, previewRoom, inviteCard, joinRoom, joinPublic, why, type Card as InviteCard,
   type AvatarKey, type Person, type PublicRoom, type Room, type RoomKind, type Preview,
 } from "@/lib/rooms";
 
@@ -95,10 +95,10 @@ export function ProfileForm({ me, done, cancel }: { me: Person | null; done: () 
   };
   return (
     <div className="rm-form">
-      <div className="rm-field"><span>Your character</span><AvatarMaker look={look} onChange={setLook} /></div>
       <label className="rm-field"><span>Name others will see</span>
         <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="First name is enough" autoComplete="given-name" /></label>
-      <label className="rm-field"><span>A short line <em>{bio.length}/80</em></span>
+      <div className="rm-field"><span>Your character</span><AvatarMaker look={look} onChange={setLook} /></div>
+      <label className="rm-field"><span>A short line (optional) <em>{bio.length}/80</em></span>
         <input value={bio} maxLength={80} onChange={(e) => setBio(e.target.value)} placeholder="e.g. Learning to pray more" /></label>
       {!me && (
         <label className="rm-check"><input type="checkbox" checked={age} onChange={(e) => setAge(e.target.checked)} />
@@ -132,6 +132,10 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
   const [reports, setReports] = useState(false);
   const [tab, setTab] = useState<HomeTab>("today");
 
+  // before signing in, an invite says what it is for; undefined until that is known, or if it can't be
+  const [card, setCard] = useState<InviteCard | null | undefined>();
+  useEffect(() => { setCard(undefined); if (!joinCode || !ready || signedIn) return; let on = true; inviteCard(joinCode).then((c) => on && setCard(c), () => {}); return () => { on = false; }; }, [joinCode, ready, signedIn]);
+  const invited = !!joinCode && card !== null && !card?.closed;
   // a link to a room ("#room/ABCD2345") opens its preview
   useEffect(() => { if (code) { setJoinCode(code.toUpperCase()); setMini(true); } }, [code]);
   // a tapped reminder opens Today, where the reminder is
@@ -160,16 +164,19 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
       <main className="page door">
         <header className="top"><Logo />{ready && signedIn && <button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button>}</header>
         {!ready ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : !signedIn ? <>
-          <h1 className="say">{joinCode ? <>You’re invited <span className="em" aria-hidden>💌</span><span> Come in as a guest, or sign in, to join.</span></> : <>Pray <span className="em" aria-hidden>🙏</span> and read the Bible <span className="em" aria-hidden>📖</span> together<span>, in live rooms with your church, small group or family.</span></>}</h1>
-          {joinCode && <HomeScreenHint code={joinCode} />}
+          <h1 className="say">{invited ? <>You’re invited <span className="em" aria-hidden>💌</span>{card && <><span> to </span>{card.name}<span>.</span></>}</> : <>Pray <span className="em" aria-hidden>🙏</span> and read the Bible <span className="em" aria-hidden>📖</span> together<span>, in live rooms with your church, small group or family.</span></>}</h1>
+          {joinCode && !invited && <p className="card pad" role="status">{card ? `${card.name} isn’t taking new people right now. You can still look around Dwell.` : "This invite link doesn’t work any more. Ask for a new one, or look around Dwell."}</p>}
           <div className="deck">
+            {invited && <section className="card">
+              {card ? <div className="inv-from"><Avatar p={{ avatar: "dove", look: card.host_look }} size={64} /><p><strong>{card.host_name ?? "Someone"} {card.is_group ? "leads this community" : "hosts this room"}</strong><small>{card.is_group ? "Pray and read the Bible together, in live rooms" : KINDS[card.kind].label}</small></p></div> : <h2>Come in</h2>}
+              <SignIn invited /><HomeScreenHint code={joinCode!} /></section>}
             <section className="card scene"><DoorPicture /><p><strong>Listen, or ask to speak</strong><small>Someone leads, others join in, and everyone follows the same verse.</small></p></section>
-            <section className="card"><h2>Come in</h2><SignIn /></section>
+            {!invited && <section className="card"><h2>Come in</h2><SignIn /></section>}
             <section className="card wide"><ul className="rows">{([["🙏", "Pray for each other", "Share a request, and see when someone has prayed for you."], ["📖", "Read together", "The host leads, and the passage changes on every screen."], ["⛪", "Bring your community", "Invite people once, and they can join every room you open together. No private messages, links or money requests."]] as const).map(([e, t, x]) => (
               <li key={t} className="row"><span className="row-em em" aria-hidden>{e}</span><span className="row-main wrap"><strong>{t}</strong><small>{x}</small></span></li>))}</ul></section>
           </div>
         </> : <>
-          <h1 className="say">Make your character<span>. This is who people see in a room.</span></h1>
+          <h1 className="say">Your name and character<span>. This is who people see in a room.</span></h1>
           <div className="deck one"><section className="card"><ProfileForm me={null} done={() => {}} /></section></div>
         </>}
       </main>

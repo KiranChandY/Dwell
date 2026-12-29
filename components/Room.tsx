@@ -212,6 +212,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
             <small>{ended ? `${order.length} ${order.length === 1 ? "person" : "people"}` : `${here.length} here now · Nothing is recorded`}</small>
           </div>
           {notes}
+          {!ended && !soon && here.length < 2 && (V.status === "on" || V.status === "error") && <section className="card now"><strong className="big">It’s just you so far</strong><p>{R.group ? `People in ${R.group.name} can see this room and join. You can also send someone the link.` : room.is_public ? "This room shows on Discover. You can also send someone the link." : "Send someone the link, and they can come straight in."}</p><button className="ss-primary" onClick={() => setInvite(true)}><ShareIos size={20} /> Invite someone</button></section>}
           {room.kind !== "prayer" || room.passage || isHost ? <Pinned room={room} tr={tr} isHost={isHost} host={R.people[room.host]} onOpen={() => open("passage")} /> : null}
 
           {stage.length > 0 && <ul className="stage" aria-label="Speaking">{stage.map((u) => seat(u, true))}</ul>}

@@ -6,7 +6,7 @@ import { sendCode, verifyCode, signInWithGoogle, signInAsGuest } from "@/lib/acc
 
 const GOOGLE = process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1";
 
-export function SignIn() {
+export function SignIn({ invited }: { /** someone with an invite: coming in as a guest comes first */ invited?: boolean }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"ask" | "code">("ask");
@@ -35,12 +35,16 @@ export function SignIn() {
   };
   return (
     <div className="pf-signin">
+      {invited && step === "ask" && <>
+        <button className="pf-send" type="button" onClick={guest} disabled={busy}><UserCircle size={20} /> Continue as guest</button>
+        <div className="pf-or"><span>or use your email</span></div>
+      </>}
       {step === "ask" ? (
         <form onSubmit={(e) => { e.preventDefault(); send(); }}>
           <label className="pf-field"><span>Email</span>
             <input type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </label>
-          <button className="pf-send" type="submit" disabled={busy}><EnvelopeSimple size={20} /> {busy ? "Sending…" : "Email me a code"}</button>
+          <button className={invited ? "pf-google" : "pf-send"} type="submit" disabled={busy}><EnvelopeSimple size={20} /> {busy ? "Sending…" : "Email me a code"}</button>
         </form>
       ) : (
         <form onSubmit={(e) => { e.preventDefault(); verify(); }}>
@@ -56,11 +60,11 @@ export function SignIn() {
         </form>
       )}
       {err && <p className="pf-err" role="alert">{err}</p>}
-      {step === "ask" && (
+      {step === "ask" && (!invited || GOOGLE) && (
         <>
           <div className="pf-or"><span>or</span></div>
           {GOOGLE && <button className="pf-google" onClick={() => signInWithGoogle().catch((e) => setErr(e.message))}><GoogleLogo size={20} /> Continue with Google</button>}
-          <button className="pf-google" onClick={guest} disabled={busy} style={GOOGLE ? { marginTop: 8 } : undefined}><UserCircle size={20} /> Continue as guest</button>
+          {!invited && <button className="pf-google" onClick={guest} disabled={busy} style={GOOGLE ? { marginTop: 8 } : undefined}><UserCircle size={20} /> Continue as guest</button>}
         </>
       )}
       <p className="ss-note">New here? Your email creates your account, with no password, and is used only to sign you in. As a guest, you can only get back to your character and rooms on this device.</p>
