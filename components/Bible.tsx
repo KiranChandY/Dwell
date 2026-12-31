@@ -76,11 +76,11 @@ export function Reader({ at, onAt, tr, setTr, mark, extra, head, foot }: { at: s
   );
 }
 
-export function BibleTab({ tr, setTr }: { tr: Translation; setTr: SetTr }) {
+export function BibleTab({ tr, setTr, onSend }: { tr: Translation; setTr: SetTr; /** sends a verse to a friend, on a card */ onSend?: (ref: string) => void }) {
   const [at, setAt] = useState(savedPlace);
   const go = (r: string) => { setAt(r); savePlace(r); };
   return <><header className="top"><h1>Bible</h1></header><div className="bb">
-    <Reader at={at} onAt={go} tr={tr} setTr={setTr} /></div></>;
+    <Reader at={at} onAt={go} tr={tr} setTr={setTr} extra={onSend && ((v) => <button className="rm-small-btn ghost" onClick={() => onSend(`${at}.${v}`)}><span className="em" aria-hidden>💌</span> Send to a friend</button>)} /></div></>;
 }
 
 /** books, then chapters. Typing finds a book, or goes straight to "John 3". */

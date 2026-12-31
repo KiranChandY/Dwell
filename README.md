@@ -20,6 +20,8 @@ site, database and accounts.
 - **Read together**: the host shows everyone a verse and moves it on. Each person reads it in their own language, can read ahead on their own, and can go back to where the host is. "See it on the map" opens it in Bible Atlas.
 - **Ask about a verse** (off until it is switched on, because each answer costs money): an AI answers questions about a verse. Questions and answers are not kept, only how many were asked: 15 a day for each person and 200 a day for everyone (`dw_ask_take`).
 - **Amen together**: someone who can speak starts it, everyone in the room holds a button, their characters light up, and it is said on every phone at once (`lib/amen.ts`). Anyone can say "Not now", and nobody who is elsewhere holds the room up. It travels on the live channel and nothing is saved.
+- **With friends** (`components/Together.tsx`, `lib/together.ts`): a shared flame that grows on days two friends both pray; reading a book together, moving along a path chapter by chapter; and verse cards held by your character. Both people agree before a flame shows either of them whether the other prayed.
+- **Community garden** (`components/Garden.tsx`): each prayer for a request in a community grows a plant, starting afresh each Monday.
 - **Voice**: up to 8 speakers and about 20 people live at once, sent directly between phones. Nothing is recorded. The host can turn microphones off, move someone back to listening, or mute them.
 - **Safety**: private by default, no private messages, no email addresses, links, phone numbers or money requests; hosts can mute, remove, lock and end; anyone can report or block.
 - **Notifications**: when the host says a room is starting.

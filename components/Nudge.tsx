@@ -13,7 +13,7 @@ import { createRoom, setRoom, why, type Person } from "@/lib/rooms";
 const NUDGES: [NudgeKind, string, string][] = [["hi", "👋", "Thinking of you"], ["pray", "🙏", "Let’s pray"], ["read", "📖", "Read with me"], ["room", "☕", "Got 5 minutes?"]];
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const buzz = (ms: number | number[]) => { try { navigator.vibrate?.(ms); } catch {} };
-const Body = ({ p }: { p?: Person | null }) => { const look = cleanLook(p?.look); return look ? <img src={bodySrc(look)} alt="" draggable={false} /> : <Avatar p={p} size={128} />; };
+export const Body = ({ p }: { p?: Person | null }) => { const look = cleanLook(p?.look); return look ? <img src={bodySrc(look)} alt="" draggable={false} /> : <Avatar p={p} size={128} />; };
 
 /** friends' faces, to tap; one I nudged lately is resting */
 export function Faces({ people, resting, onPick, wrap }: { people: Person[]; resting: Record<string, number>; onPick: (id: string) => void; wrap?: boolean }) {

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import { localDay, tend } from "./together";
 import { useAccount } from "./account";
 import type { Look } from "./avatar";
 
@@ -22,7 +23,7 @@ export type GroupRoom = { id: string; name: string; kind: RoomKind; group_id: st
 export type Member = { room_id: string; user_id: string; role: "host" | "member"; joined_at: string; muted?: boolean; speaker?: boolean };
 export type Message = { id: number; room_id: string; user_id: string; body: string; removed: boolean; created_at: string };
 export type Prayer = { id: number; room_id: string; author: string | null; body: string; created_at: string };
-export type Prayed = { prayer_id: number; user_id: string; room_id: string };
+export type Prayed = { prayer_id: number; user_id: string; room_id: string; created_at: string };
 export type Preview = { id: string; name: string; kind: RoomKind; host_name: string | null; members: number; starts_at: string | null; locked: boolean; ended: boolean; joined: boolean; is_group?: boolean; about?: string | null; group_name?: string | null; in_group?: boolean };
 
 export const KINDS: Record<RoomKind, { label: string; sub: string }> = {
@@ -97,9 +98,9 @@ export type Card = { name: string; kind: RoomKind; is_group: boolean; host_name:
 export async function inviteCard(code: string): Promise<Card | null> { return (must(await db().rpc("dw_invite_card", { p_code: code })) as Card[])?.[0] ?? null; }
 /** prayed today with the day's psalm, by my own calendar */
 export async function prayAlone() {
-  const d = new Date(), day = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
-  const { error } = await db().from("dw_alone").insert({ day });
+  const { error } = await db().from("dw_alone").insert({ day: localDay() });
   if (error && error.code !== "23505") throw error; // already counted today is fine
+  await tend();
 }
 export async function joinRoom(code: string): Promise<string> { return must(await db().rpc("dw_join_room", { p_code: code })) as string; }
 /** public rooms, the ones with people in them first */
@@ -129,7 +130,7 @@ export async function removeMessage(id: number) { must(await db().rpc("dw_remove
 export async function addPrayer(room: string, body: string, anon: boolean) { must(await db().rpc("dw_add_prayer", { p_room: room, p_body: body, p_anon: anon })); }
 export async function removePrayer(id: number) { must(await db().rpc("dw_remove_prayer", { p_id: id })); }
 export async function setPrayed(p: Prayer, uid: string, on: boolean) {
-  if (on) must(await db().from("dw_prayed").insert({ prayer_id: p.id, room_id: p.room_id }));
+  if (on) { must(await db().from("dw_prayed").insert({ prayer_id: p.id, room_id: p.room_id })); await tend(); }
   else must(await db().from("dw_prayed").delete().eq("prayer_id", p.id).eq("user_id", uid));
 }
 export async function report(r: { room: string; target?: string | null; message?: number; prayer?: number; reason: string; note?: string }) {
@@ -172,7 +173,7 @@ export function useRoom(id: string | null, uid: string | null) {
       s.from("dw_room_members").select("*").eq("room_id", id),
       s.from("dw_room_messages").select("*").eq("room_id", id).order("id", { ascending: false }).limit(200),
       s.from("dw_prayers").select("id,room_id,author,body,created_at").eq("room_id", pid).order("id", { ascending: false }).limit(200),
-      s.from("dw_prayed").select("prayer_id,user_id,room_id").eq("room_id", pid),
+      s.from("dw_prayed").select("prayer_id,user_id,room_id,created_at").eq("room_id", pid).order("created_at", { ascending: false }),
       s.rpc("dw_my_prayers", { p_room: pid }),
     ]);
     if (!r.data) { setGone(true); return; }
@@ -207,7 +208,7 @@ export function useRoom(id: string | null, uid: string | null) {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "dw_prayers", filter: pf }, () => refresh())
       .on("postgres_changes", { event: "*", schema: "public", table: "dw_prayed", filter: pf }, async () => {
-        const { data } = await s.from("dw_prayed").select("prayer_id,user_id,room_id").eq("room_id", pid);
+        const { data } = await s.from("dw_prayed").select("prayer_id,user_id,room_id,created_at").eq("room_id", pid).order("created_at", { ascending: false });
         setPrayedRows((data as Prayed[]) ?? []);
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "dw_room_members", filter: f }, async () => {

@@ -1,7 +1,7 @@
 "use client";
 /** The chapter a nudge opens, and the switches for nudges. Sending them is in Nudge.tsx. */
 import { Wait } from "./Wait";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "./Rooms";
 import { Check, HandsPraying } from "./icons";
 import { why } from "@/lib/rooms";
@@ -15,14 +15,14 @@ const EASY = [1, 8, 13, 15, 16, 19, 20, 23, 24, 42, 43, 46, 61, 62, 67, 93, 95, 
 export const psalmRef = () => `Ps.${EASY[new Date().getDate() - 1]}`;
 export const psalm = () => chapterName(psalmRef());
 
-export function ReadSheet({ passage, tr, onClose, onDone }: { passage: string; tr: Translation; onClose: () => void; onDone: () => void }) {
+export function ReadSheet({ passage, tr, done = "I’ve read it", busy, note, onClose, onDone }: { passage: string; tr: Translation; done?: string; busy?: boolean; note?: ReactNode; onClose: () => void; onDone: () => void }) {
   const [list, setList] = useState<Verse[] | null>(null);
   useEffect(() => { let live = true; getPassage(passage, tr).then((x) => live && setList(x), () => live && setList([])); return () => { live = false; }; }, [passage, tr]);
   return (
     <Sheet title={chapterName(passage)} onClose={onClose}>
       {!list ? <Wait /> : !list.length ? <p className="none">This chapter couldn’t be loaded. Check your connection and open it again.</p> : <>
         <div className="read">{list.map((v) => <p key={v.verse}><b>{v.verse}</b> {v.text}</p>)}</div>
-        <button className="ss-primary" onClick={onDone}><Check size={20} /> I’ve read it</button></>}
+        {note}<button className="ss-primary" disabled={busy} onClick={onDone}><Check size={20} /> {done}</button></>}
     </Sheet>
   );
 }

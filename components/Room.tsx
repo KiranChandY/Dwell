@@ -20,6 +20,7 @@ import { InviteBox } from "./Invite";
 import RoomSheet, { useNarrow, type Snap } from "./RoomSheet";
 import { useVoice, MAX_LIVE, REACTIONS } from "@/lib/voice";
 import { useAmen } from "@/lib/amen";
+import { flame } from "@/lib/together";
 import { AmenRing } from "./Amen";
 import { setReminders } from "@/lib/remind";
 import { booksOf, getPassage, savedPlace, savePlace, type Translation } from "@/lib/passage";
@@ -327,7 +328,7 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
               {mine && target.kind !== "person" && <button className="pf-row danger" onClick={remove}><Trash2 size={20} /><span><strong>Remove</strong></span></button>}
               {!mine && (target.kind === "prayer" ? keepsList : isHost) && target.kind !== "person" && <button className="pf-row danger" onClick={remove}><Trash2 size={20} /><span><strong>Remove for everyone</strong><small>{target.kind === "prayer" && R.group ? "As leader" : "As host"}</small></span></button>}
               {!mine && <button className="pf-row" onClick={() => { setAct(null); setReporting(target); }}><Flag size={20} /><span><strong>Report</strong><small>Our team reviews every report</small></span></button>}
-              {!mine && who && <button className="pf-row" onClick={() => { block(who); setReminders(who, false).catch(() => {}); setAct(null); bump((n) => n + 1); say(`${name(who)} is blocked. You won’t hear them or see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their voice, messages and requests on this device</small></span></button>}
+              {!mine && who && <button className="pf-row" onClick={() => { block(who); setReminders(who, false).catch(() => {}); flame(who, "stop").catch(() => {}); setAct(null); bump((n) => n + 1); say(`${name(who)} is blocked. You won’t hear them or see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their voice, messages and requests on this device</small></span></button>}
               {isHost && member && member.role !== "host" && <>
                 <button className="pf-row" onClick={() => { setAct(null); tryDo(() => muteMember(room.id, member.user_id, !member.muted), member.muted ? "Unmuted" : "Muted"); }}>
                   {member.muted ? <SpeakerHigh size={20} /> : <SpeakerSlash size={20} />}<span><strong>{member.muted ? "Unmute" : "Mute"} {name(who)}</strong><small>{member.muted ? "Let them post, and ask to speak" : "They can listen and read, but not speak or post"}</small></span></button>

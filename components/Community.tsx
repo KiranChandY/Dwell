@@ -6,10 +6,12 @@ import { createPortal } from "react-dom";
 import { Avatar, Sheet } from "./Rooms";
 import { RoomCard, cardOf } from "./RoomCard";
 import { InviteBox } from "./Invite";
+import { Garden } from "./Garden";
 import { Prayers, ReportSheet, type Target } from "./Room";
 import { Bell, ChevronLeft, ChevronRight, DoorOpen, Flag, HandWaving, LockIcon, LockOpen, MoreHorizontal, PlusIcon, Prohibit, ShareIos, SignOut, Trash2 } from "./icons";
 import type { Lately } from "@/lib/activity";
 import { setReminders } from "@/lib/remind";
+import { flame } from "@/lib/together";
 import { KINDS, block, blocked, createGroup, leaveRoom, removeMember, removePrayer, roomNotify, setRoom, setRoomNotify, useRoom, why, type Room } from "@/lib/rooms";
 
 export const GROUP_EM = "⛪";
@@ -55,6 +57,7 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudg
             <button className="ss-primary" onClick={onStart}><PlusIcon size={20} /> Start a room</button>
             <small>Everyone here can join it without an invite.</small></div>
         </section>}
+        {!room.ended && <Garden prayed={R.prayed} name={(u) => (no.has(u) ? null : u === uid ? "you" : R.people[u]?.name ?? null)} />}
         <section className="card"><header className="card-head"><h2><span className="em" aria-hidden>🙏</span>Prayer requests</h2></header>
           <Prayers R={R} uid={uid} room={room} blockedSet={no} name={(u) => name(u)} onAct={setAct} say={say} /></section>
         <section className="card"><header className="card-head"><h2><span className="em" aria-hidden>🤝</span>People</h2>{folk.length > 6 && <button className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `See all ${folk.length}`}</button>}</header>
@@ -78,7 +81,7 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudg
           {act.kind === "person" && who && d.friends.has(who) && <button className="pf-row" onClick={() => { close(); onNudge(who); }}><HandWaving size={20} /><span><strong>Nudge {name(who)}</strong><small>To pray, read or meet for 5 minutes</small></span></button>}
           {act.kind === "prayer" && (mine || isHost) && <button className="pf-row danger" onClick={() => { const p = act.p.id; close(); tryDo(() => removePrayer(p), "Removed"); }}><Trash2 size={20} /><span><strong>{mine ? "Remove" : "Remove for everyone"}</strong>{!mine && <small>As leader</small>}</span></button>}
           {!mine && <button className="pf-row" onClick={() => { setReporting(act); close(); }}><Flag size={20} /><span><strong>Report</strong><small>Our team reviews every report</small></span></button>}
-          {!mine && who && <button className="pf-row" onClick={() => { block(who); setReminders(who, false).catch(() => {}); close(); say(`${name(who)} is blocked. You won’t hear them or see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their voice, messages and requests on this device</small></span></button>}
+          {!mine && who && <button className="pf-row" onClick={() => { block(who); setReminders(who, false).catch(() => {}); flame(who, "stop").catch(() => {}); close(); say(`${name(who)} is blocked. You won’t hear them or see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their voice, messages and requests on this device</small></span></button>}
           {act.kind === "person" && isHost && !mine && !room.ended && <button className="pf-row danger" onClick={() => { if (who && confirm(`Remove ${name(who)} from the community and its rooms? They won’t be able to come back.`)) { close(); tryDo(() => removeMember(id, who), "Removed from the community"); } }}><SignOut size={20} /><span><strong>Remove from the community</strong><small>They can’t come back</small></span></button>}
         </div>
       </Sheet>}
