@@ -375,7 +375,7 @@ function PeopleTab({ d, uid, onOpen, onNudge, onTogether, onCreateGroup }: P) {
 /* ───────────── you ───────────── */
 function You({ d, uid, me, onAlone, onAsks, onTogether, onReports, onSettings }: P & { onReports: () => void; onSettings: () => void }) {
   const s = streak(d, uid), today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid);
-  const c = (k: Kind) => mine.filter((e) => e.kind === k).length, groups = d.rooms.filter((r) => !r.ended && r.is_group);
+  const c = (k: Kind) => mine.filter((e) => e.kind === k).length;
   const met = new Set(d.members.map((m) => m.user_id).filter((u) => u !== uid)).size;
   const badges: [string, string, string, number, number][] = [
     ["First prayer", "Pray today", "🙏", s.days.size, 1], ["Open heart", "Share a request", "🕊️", c("asked"), 1], ["Host", "Create a room", "🏡", d.rooms.filter((r) => r.host === uid).length, 1],
@@ -388,10 +388,8 @@ function You({ d, uid, me, onAlone, onAsks, onTogether, onReports, onSettings }:
     <>
       <header className="top"><h1>You</h1><button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button></header>
       <section className="me">
-        <span className="me-place" aria-hidden />
-        <span className="me-face"><Avatar p={me} size={144} /></span>
-        <span className="chip l"><E>{GROUP_EM}</E>{n(groups.length, "community", "communities")}</span><span className="chip r"><E>🙏</E>{n(c("prayed"), "prayer")}</span>
-        <h2>{me.name}</h2><p>{me.bio || "Add a short line in Settings"}</p>
+        <span className="me-face"><Avatar p={me} size={88} /></span>
+        <div><h2 dir="auto">{me.name}</h2><p dir="auto">{me.bio || "Add a short line in Settings"}</p></div>
       </section>
       <div className="deck">
         {d.reports !== null && <button className="card flame-row wide" onClick={onReports}>
