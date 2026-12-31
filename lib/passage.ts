@@ -84,4 +84,13 @@ export function savedTranslation(): TrInfo {
 export const saveTranslation = (t: TrInfo) => keep(TR_KEY, isHere(t.id) ? t.id : JSON.stringify(t));
 /** the chapter last open in the Bible, like "John.3" */
 export function savedPlace(): string { const s = read(AT_KEY) ?? ""; try { const { book, c1 } = parseRef(s); return `${book}.${c1}`; } catch { return "John.1"; } }
+/** the verse of it last on screen in reels */
+export function savedVerse(): number { try { return parseRef(read(AT_KEY) ?? "").v1 || 1; } catch { return 1; } }
+/** a chapter, or a chapter and verse */
 export const savePlace = (at: string) => keep(AT_KEY, at);
+/** the Bible as a page, or a verse to a screen */
+export type View = "page" | "reels";
+export const savedView = (): View => (read("dw-bible-view") === "reels" ? "reels" : "page");
+export const saveView = (v: View) => keep("dw-bible-view", v);
+export const hasSwiped = () => read("dw-swiped") === "1";
+export const sawSwipe = () => keep("dw-swiped", "1");
