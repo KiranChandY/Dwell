@@ -49,6 +49,10 @@ export async function POST(req: Request) {
     messages: turns,
   }, { signal: req.signal });
 
+  // refused before a word was said (no credit, too busy): say so plainly
+  try { await stream.withResponse(); }
+  catch (e) { console.error("ask", e instanceof Anthropic.APIError ? `${e.status} ${e.type}` : "failed"); return no("The helper can’t answer right now. Try again in a while.", 503); }
+
   const enc = new TextEncoder();
   let said = false;
   return new Response(new ReadableStream({
