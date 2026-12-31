@@ -157,6 +157,22 @@ function Reels({ at, verse, onMove, tr, setTr, onSend, head }: { at: string; ver
     settle();
   };
   const step = (by: number) => box.current?.scrollTo({ top: (Math.round(box.current.scrollTop / high()) + by) * high(), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  // a turn of a wheel is too short to pull the next verse in, and a trackpad's glide would run past several: either way it is one verse
+  const go = useRef(step); go.current = step;
+  useEffect(() => {
+    const b = box.current; if (!b) return;
+    let last = 0, stepped = 0;
+    const turn = (e: WheelEvent) => {
+      const t = (e.target as Element).closest(".rl-text");
+      if (e.ctrlKey || !e.deltaY || (t && t.scrollHeight > t.clientHeight + 1 && (e.deltaY > 0 ? t.scrollTop + t.clientHeight < t.scrollHeight - 1 : t.scrollTop > 0))) return;
+      e.preventDefault();
+      const fresh = e.timeStamp - last > 160; last = e.timeStamp;
+      if (Math.abs(e.deltaY) < 4 || !(fresh || (e.timeStamp - stepped > 450 && Math.abs(e.deltaY) >= 100)) || e.timeStamp - stepped < 250) return;
+      stepped = e.timeStamp; go.current(e.deltaY > 0 ? 1 : -1);
+    };
+    b.addEventListener("wheel", turn, { passive: false });
+    return () => b.removeEventListener("wheel", turn);
+  }, [shown]);
   const jump = (r: string) => { here.current = { at: r, verse: 1 }; setChapters(null); onMove(r); setTries((n) => n + 1); };
   const now = list[i];
   return (
