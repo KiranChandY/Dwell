@@ -20,15 +20,14 @@ import { Reports } from "./Reports";
 import { HomeScreenHint, InviteBox } from "./Invite";
 import { GROUP_EM } from "./Community";
 import RoomView, { ReportSheet } from "./Room";
-import { cleanLook, faceSrc, lookOf, PEOPLE, type Look } from "@/lib/avatar";
+import { anyLook, cleanLook, faceSrc, lookOf, same, type Look } from "@/lib/avatar";
 import { BOOKS } from "@/lib/books.mjs";
 import { refLabel } from "@/lib/refs.mjs";
 import type { SetTr } from "./Bible";
 import type { Translation } from "@/lib/passage";
 import {
-  KINDS, useMe, saveMe, createRoom, previewRoom, inviteCard, joinRoom, joinPublic, why, type Card as InviteCard,
-  type AvatarKey, type Person, type PublicRoom, type Room, type RoomKind, type Preview,
-} from "@/lib/rooms";
+  KINDS, useMe, peopleNear, saveMe, createRoom, previewRoom, inviteCard, joinRoom, joinPublic, why, type Card as InviteCard,
+  type AvatarKey, type Person, type PublicRoom, type Room, type RoomKind, type Preview, } from "@/lib/rooms";
 
 const AV: Record<AvatarKey, Icon> = {
   dove: AvDove, olive: AvOlive, lamp: AvLamp, fish: AvFish, anchor: AvAnchor, wheat: AvWheat,
@@ -42,7 +41,7 @@ const KIND_ICON: Record<RoomKind, Icon> = { prayer: HandsPraying, study: BookOpe
 
 export function Avatar({ p, size = 36 }: { p?: (Pick<Person, "avatar"> & { look?: unknown }) | null; size?: number }) {
   const look = cleanLook(p?.look);
-  if (look) return <span className={`rm-av face tint${look.c % 6}`} style={{ width: size, height: size }}><img src={faceSrc(look)} alt="" /></span>;
+  if (look) return <span className={`rm-av face tint${look.b}`} style={{ width: size, height: size }}><img src={faceSrc(look)} alt="" /></span>;
   const k = (p?.avatar ?? "dove") as AvatarKey;
   const I = AV[k] ?? AvDove;
   return <span className="rm-av" style={{ width: size, height: size, ["--h" as string]: AV_HUE[k] }}><I size={Math.round(size * 0.5)} /></span>;
@@ -86,7 +85,9 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 export function ProfileForm({ me, done, cancel }: { me: Person | null; done: () => void; cancel?: () => void }) {
   const [name, setName] = useState(me?.name ?? "");
   const avatar: AvatarKey = me?.avatar ?? "dove";
-  const [look, setLook] = useState<Look>(() => cleanLook(me?.look) ?? lookOf(Math.floor(Math.random() * PEOPLE.length)));
+  const [look, setLook] = useState<Look>(() => cleanLook(me?.look) ?? anyLook());
+  const [others, setOthers] = useState<Person[]>([]), mine = me?.user_id;
+  useEffect(() => { if (!mine) return; let on = true; peopleNear(mine).then((x) => on && setOthers(x), () => {}); return () => { on = false; }; }, [mine]);
   const [bio, setBio] = useState(me?.bio ?? "");
   const [age, setAge] = useState(!!me);
   const [busy, setBusy] = useState(false);
@@ -100,7 +101,7 @@ export function ProfileForm({ me, done, cancel }: { me: Person | null; done: () 
     <div className="rm-form">
       <label className="rm-field"><span>Name others will see</span>
         <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="First name is enough" autoComplete="given-name" /></label>
-      <div className="rm-field"><span>Your character</span><AvatarMaker look={look} onChange={setLook} /></div>
+      <div className="rm-field"><span>Your character and colour</span><AvatarMaker look={look} onChange={setLook} twin={others.find((p) => same(cleanLook(p.look), look))?.name} /></div>
       <label className="rm-field"><span>A short line (optional) <em>{bio.length}/80</em></span>
         <input value={bio} maxLength={80} onChange={(e) => setBio(e.target.value)} placeholder="e.g. Learning to pray more" /></label>
       {!me && (

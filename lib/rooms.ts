@@ -63,6 +63,11 @@ export function useMe() {
   const me = uid && meCache?.uid === uid ? meCache.p : null;
   return { ready: acct.ready && !loading && (!uid || meCache?.uid === uid || failed === uid), signedIn: !!uid, uid, me };
 }
+/** the people in my rooms and communities */
+export async function peopleNear(uid: string): Promise<Person[]> {
+  const no = blocked();
+  return (must(await db().from("dw_people").select("user_id,name,avatar,bio,look").neq("user_id", uid).limit(1000)) as Person[]).filter((p) => !no.has(p.user_id));
+}
 export async function saveMe(p: { name: string; avatar: AvatarKey; bio: string; look: Look }) {
   const uid = (await db().auth.getUser()).data.user?.id;
   if (!uid) throw new Error("Sign in first.");

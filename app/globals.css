@@ -88,7 +88,7 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0; fl
 .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; font: var(--t-small); } .legend li { display: flex; align-items: center; gap: 4px; } .legend i { width: 16px; height: 8px; border-radius: 4px; } .hatch { background: var(--hatch); }
 /* the one thing to do, dark so it stands off the page */
 .ask { position: relative; overflow: hidden; display: grid; grid-template-columns: 40px 1fr; gap: 12px; padding: var(--s2); border-radius: var(--r3); color: #fff; background: linear-gradient(112deg, transparent 30%, rgba(255, 255, 255, .09) 30% 38%, transparent 38% 41%, rgba(255, 255, 255, .06) 41% 44%, transparent 44%), linear-gradient(#36364A, #26263A); box-shadow: var(--cast-1); }
-.ask-em { font-size: 32px; line-height: 40px; } .ask small { color: #C9CAD8; } .ask p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ask > .rm-av { align-self: center; } .ask-em { font-size: 32px; line-height: 40px; } .ask small { color: #C9CAD8; } .ask p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ask-do { grid-column: 2; display: flex; align-items: center; gap: var(--s2); } .ask-yes { min-height: 40px; padding: 0 20px; border-radius: 20px; background: #fff; color: #14141F; font: 500 14px/20px var(--font); } .ask-no { min-height: 40px; font: 500 14px/20px var(--font); text-decoration: underline; text-underline-offset: 4px; }
 /* a room on Today: what it is on the left, the people on the right */
 .fr { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 136px; text-align: left; } .fr-main { display: grid; gap: 4px; justify-items: start; align-self: start; } .fr-main > * { max-width: 100%; }
@@ -210,12 +210,12 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0; fl
 
 /* ─── your character ─── */
 .am { display: grid; gap: var(--s2); }
-.am-stage { position: relative; display: grid; place-items: end center; height: 304px; padding-bottom: 8px; border-radius: var(--r2); overflow: hidden; background: radial-gradient(48% 12% at 50% 94%, rgba(255, 255, 255, .8), transparent), linear-gradient(#7DBDFB, #D6E6EE 56%, #FFE5A4); }
-[data-light="night"] .am-stage { background: radial-gradient(48% 12% at 50% 94%, rgba(255, 255, 255, .2), transparent), linear-gradient(#1D2556, #41356A 64%, #6B4664); }
+.am-stage { display: grid; place-items: end center; height: 240px; padding-bottom: 8px; border-radius: var(--r2); overflow: hidden; background: #FBEFC4; transition: background-color .3s var(--ease); }
+.am-tints { display: grid; grid-template-columns: repeat(5, 40px); justify-content: center; gap: 12px 16px; padding: 4px 0; } .am-tints button { width: 40px; height: 40px; border-radius: 50%; background: #FBEFC4; box-shadow: 0 0 0 1px var(--line); } .am-tints [aria-checked="true"] { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--act); } .am-twin { font: var(--t-detail); text-align: center; color: var(--ink-2); }
 .am-pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .am-pick button { aspect-ratio: 1; border-radius: var(--r2); background: var(--g3); overflow: hidden; } .am-pick img { width: 100%; height: 100%; object-fit: contain; padding: 4px; }
 
 /* ─── people ─── */
-.rm-av { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; color: var(--h, var(--ink-2)); background: #FBEFC4; } .tint1 { background: #F9D6E0; } .tint2 { background: #FBDACB; } .tint3 { background: #D3EEDC; } .tint4 { background: #DCE4FA; } .tint5 { background: #E7DCF7; }
+.rm-av { display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; color: var(--h, var(--ink-2)); background: #FBEFC4; } :is(.rm-av, .am-stage, .am-tints button).tint1 { background: #F9D6E0; } :is(.rm-av, .am-stage, .am-tints button).tint2 { background: #FBDACB; } :is(.rm-av, .am-stage, .am-tints button).tint3 { background: #D3EEDC; } :is(.rm-av, .am-stage, .am-tints button).tint4 { background: #DCE4FA; } :is(.rm-av, .am-stage, .am-tints button).tint5 { background: #E7DCF7; } :is(.rm-av, .am-stage, .am-tints button).tint6 { background: #F77F6E; } :is(.rm-av, .am-stage, .am-tints button).tint7 { background: #FFC02E; } :is(.rm-av, .am-stage, .am-tints button).tint8 { background: #5B9BFF; } :is(.rm-av, .am-stage, .am-tints button).tint9 { background: #4FC4B8; }
 .rm-av.anon { background: var(--act-soft); color: var(--ink); } .rm-av img { width: 100%; height: 100%; object-fit: cover; }
 
 /* ─── a room: who is speaking, who is listening, and the bar to join in with ─── */

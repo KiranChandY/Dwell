@@ -12,16 +12,20 @@ import { Bell, ChevronLeft, ChevronRight, DoorOpen, Flag, HandWaving, LockIcon, 
 import type { Lately } from "@/lib/activity";
 import { setReminders } from "@/lib/remind";
 import { flame } from "@/lib/together";
-import { KINDS, block, blocked, createGroup, leaveRoom, removeMember, removePrayer, roomNotify, setRoom, setRoomNotify, useRoom, why, type Room } from "@/lib/rooms";
+import { cleanLook, freeLook, same } from "@/lib/avatar";
+import { KINDS, block, blocked, createGroup, leaveRoom, removeMember, removePrayer, roomNotify, saveMe, setRoom, setRoomNotify, useRoom, why, type Room } from "@/lib/rooms";
 
 export const GROUP_EM = "⛪";
+const KEPT = "dw-same-look";   // where someone chose to go on looking like someone else
+const keptLooks = (): string[] => { try { const x = JSON.parse(localStorage.getItem(KEPT) ?? "[]"); return Array.isArray(x) ? x : []; } catch { return []; } };
+const keepLook = (k: string) => { const l = [...keptLooks(), k].slice(-50); try { localStorage.setItem(KEPT, JSON.stringify(l)); } catch { /* private mode */ } return l; };
 const people = (x: number) => `${x} ${x === 1 ? "person" : "people"}`;
 
 export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudge }: { id: string; uid: string; d: Lately; onBack: () => void; onEnter: (id: string) => void; onStart: () => void; onNudge: (who: string) => void }) {
   const R = useRoom(id, uid), room = R.room;
   const [sheet, setSheet] = useState<null | "share" | "menu">(null);
   const [act, setAct] = useState<Target | null>(null), [reporting, setReporting] = useState<Target | null>(null);
-  const [all, setAll] = useState(false);
+  const [all, setAll] = useState(false), [kept, setKept] = useState(keptLooks), [saving, setSaving] = useState(false);
   const [notify, setNotify] = useState<boolean | null>(null);
   const [toast, say] = useState("");
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => say(""), 3600); return () => window.clearTimeout(t); }, [toast]);
@@ -36,6 +40,11 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudg
   const live = d.live.filter((r) => r.group_id === id).map((r) => ({ ...cardOf(r, d, uid), from: KINDS[r.kind].label })).sort((a, b) => b.here - a.here);
   const folk = [...R.members].sort((a, b) => Number(b.role === "host") - Number(a.role === "host") || name(a.user_id).localeCompare(name(b.user_id)));
   const who = act?.kind === "person" ? act.uid : act?.kind === "prayer" ? act.p.author : null;
+  // two people who look the same: the one who came later is offered a colour of their own
+  const me = R.people[uid], look = cleanLook(me?.look), when = (u: string) => R.members.find((m) => m.user_id === u)?.joined_at ?? "";
+  const others = R.members.filter((m) => m.user_id !== uid && !no.has(m.user_id));
+  const twin = look && !room.ended && when(uid) ? others.find((m) => same(cleanLook(R.people[m.user_id]?.look), look) && (m.joined_at < when(uid) || (m.joined_at === when(uid) && m.user_id < uid))) : undefined;
+  const free = look && twin ? freeLook(look, others.map((m) => cleanLook(R.people[m.user_id]?.look))) : null, twinKey = look ? `${id}:${look.c}:${look.b}` : "";
   const mine = act?.kind === "person" ? who === uid : act?.kind === "prayer" && R.mine.has(act.p.id);
   const close = () => { setSheet(null); setAct(null); };
   return (
@@ -51,6 +60,12 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudg
       </section>
       {room.ended && <p className="rm-banner">This community has closed. You can still read its requests.</p>}
       <div className="deck">
+        {twin && free && !kept.includes(twinKey) && <section className="ask" aria-label="You look the same as someone">
+          <Avatar p={{ avatar: me.avatar, look: free }} size={40} />
+          <div><small>You and {name(twin.user_id)} look the same</small><p>Change your colour to this one?</p></div>
+          <div className="ask-do"><button className="ask-yes" disabled={saving} onClick={() => { setSaving(true); tryDo(() => saveMe({ name: me.name, avatar: me.avatar, bio: me.bio ?? "", look: free }), "Your colour is changed").finally(() => setSaving(false)); }}>Change it</button>
+            <button className="ask-no" onClick={() => setKept(keepLook(twinKey))}>Keep mine</button></div>
+        </section>}
         {!room.ended && <section className="grp-live" aria-label="Live rooms">
           {live.map((x) => <RoomCard key={x.id} x={x} onTap={() => onEnter(x.id)} />)}
           <div className="card">{!live.length && <p className="none">No one is in a room right now.</p>}
