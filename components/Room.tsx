@@ -6,6 +6,7 @@
  * requests open over the room on a phone and beside it on a wide screen.
  * Who may speak is kept by the database (dw_set_speaker) and followed by every phone (lib/voice.ts).
  */
+import { Wait } from "./Wait";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -124,7 +125,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
       </main></div>
     );
   }
-  if (!room) return mini ? null : <div className="live"><div className="rm-empty"><span className="rm-dot-pulse" /></div></div>;
+  if (!room) return mini ? null : <div className="live"><Wait /></div>;
 
   /* who is where: on the stage, listening, or not here now */
   const hereNow = new Set([...R.here, ...Object.keys(V.present), uid]);
@@ -536,7 +537,7 @@ function PassageOn({ room, isHost, tr, onFollow, say }: { room: Room; isHost: bo
         <small><BookOpenText size={16} /> {isHost ? "You are leading" : "Following the host"}</small>
         <strong>{label(room.passage!)}</strong>
       </header>
-      <p className="rm-verse">{list === null ? <span className="rm-dot-pulse" /> : cur ? cur.text : list.length === 0 ? "This chapter couldn’t be loaded." : "That verse isn’t in this chapter."}</p>
+      <p className="rm-verse">{list === null ? <span className="wait one"><i /></span> : cur ? cur.text : list.length === 0 ? "This chapter couldn’t be loaded." : "That verse isn’t in this chapter."}</p>
       {list && cur && (v > 1 || v < last) && <p className="rm-around">{list.filter((x) => x.verse === v + 1).map((x) => <span key={x.verse}><b>{x.verse}</b> {x.text}</span>)}</p>}
       <div className="rm-passage-actions">
         {isHost && !room.ended && <>

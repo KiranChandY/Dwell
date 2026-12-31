@@ -1,5 +1,6 @@
 "use client";
 /** Public rooms anyone on Dwell can join. What shows here is decided by the database (dw_public_rooms): never a private room, a code, or what is said inside. */
+import { Wait } from "./Wait";
 import { useEffect, useState } from "react";
 import { Avatar, when } from "./Rooms";
 import { PlusIcon, Search } from "./icons";
@@ -29,7 +30,7 @@ export function Discover({ onFind, onOpen, onCreate }: { onFind: (r: PublicRoom)
         {(["study", "prayer", "quiet"] as const).map((k) => <button key={k} className={`chip${kind === k ? " on" : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}><span className="em" aria-hidden>{KIND_EM[k]}</span>{KINDS[k].label}</button>)}
       </div>
       {err && <p className="rm-err card pad" role="alert">{err}</p>}
-      {!list ? !err && <div className="rm-empty"><span className="rm-dot-pulse" /></div> : (
+      {!list ? !err && <Wait /> : (
         <div className="deck">
           {list.map((r) => (
             <section key={r.id} className="card pub">

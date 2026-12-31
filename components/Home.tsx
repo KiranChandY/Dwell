@@ -7,6 +7,7 @@ import { Discover, KIND_EM } from "./Discover";
 import { RoomCard, cardOf, inside, type CardOf } from "./RoomCard";
 import Community, { CreateGroupSheet, GROUP_EM } from "./Community";
 import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, Church, UserIcon, Users, ArrowUp, ArrowFewer, Search, Flag, type Icon } from "./icons";
+import { WaitCards } from "./Wait";
 import { AloneSheet } from "./Alone";
 import { psalm, ReadSheet, RemindersSwitch } from "./Remind";
 import { Faces, NudgeIn, NudgeSheet } from "./Nudge";
@@ -85,7 +86,8 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
       {tab === "today" && <Sky />}
       <main className="page" key={tab}>
         {(err || bad) && <p className="rm-err card pad" role="alert">{bad || err}</p>}
-        {!props ? !err && <div className="rm-empty"><span className="rm-dot-pulse" /></div>
+        {!props ? !err && <>
+          {tab === "today" && <header className="top"><button className="top-me" onClick={() => go("you")} aria-label="You"><Avatar p={me} size={48} /></button></header>}<WaitCards title /></>
           : group && tab === "rooms" ? <Community key={group} id={group} uid={uid} d={props.d} onBack={() => { setGroup(null); refresh(); }} onEnter={onEnter} onStart={() => setCreating(group)} onNudge={(who) => setNudging({ who })} />
           : tab === "today" ? <Today {...props} onFind={onFind} onJoin={onJoin} onNotNow={onNotNow} /> : tab === "rooms" ? <RoomsTab {...props} onJoin={onJoin} onFind={onFind} found={found} setFound={setFound} />
           : tab === "prayer" ? <PrayerTab {...props} /> : tab === "people" ? <PeopleTab {...props} /> : <You {...props} onReports={onReports} onSettings={onSettings} />}

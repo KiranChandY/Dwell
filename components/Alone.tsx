@@ -1,5 +1,6 @@
 "use client";
 /** Praying alone: a short psalm and a prayer for the day. It counts towards your streak, and only you can see it. */
+import { Wait } from "./Wait";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Rooms";
 import { chapterName, psalmRef } from "./Remind";
@@ -26,7 +27,7 @@ export function AloneSheet({ tr, onClose, onDone }: { tr: Translation; onClose: 
   const done = async () => { setBusy(true); setErr(""); try { await prayAlone(); onDone(); } catch (e) { setErr(why(e)); setBusy(false); } };
   return (
     <Sheet title={chapterName(ref)} onClose={onClose}>
-      {!list ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : <>
+      {!list ? <Wait /> : <>
         {list.length ? <div className="read">{list.map((v) => <p key={v.verse}><b>{v.verse}</b> {v.text}</p>)}</div> : <p className="none">The psalm couldn’t be loaded. You can still pray.</p>}
         <div className="alone"><strong><span className="em" aria-hidden>🙏</span> A prayer for today</strong><p>{prayer}</p></div>
         {err && <p className="rm-err" role="alert">{err}</p>}

@@ -1,5 +1,6 @@
 "use client";
 /** Sharing a room: through other apps, by copying its link, or by inviting friends already on Dwell. */
+import { Wait } from "./Wait";
 import { useEffect, useState } from "react";
 import { Avatar } from "./Rooms";
 import { Check, ChevronLeft, LinkIcon, ShareIos, Users } from "./icons";
@@ -48,7 +49,7 @@ function Friends({ room, onBack }: { room: Room; onBack: () => void }) {
       {sent ? <div className="rm-preview" role="status"><span className="row-em em" aria-hidden>{sent.length ? "💌" : "⏳"}</span>
         {sent.length > 0 && <p>{names(sent)} will see your invite on their Today page, and as a notification if they have those on.</p>}
         {left.length > 0 && <p className="ss-note">{sent.length ? "It didn’t go to" : "It couldn’t go to"} {names(left)}. You may have invited them in the last 3 hours, or invites may be off. You can send them the link instead.</p>}
-      </div> : !people ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : <>
+      </div> : !people ? <Wait /> : <>
         {people.length ? <ul className="rows">{people.map((p) => { const on = to.has(p.user_id); return (
           <li key={p.user_id}><button className="row" role="checkbox" aria-checked={on} onClick={() => pick(p.user_id)}><Avatar p={p} size={40} /><span className="row-main"><strong>{p.name}</strong></span><i className={`pick${on ? " on" : ""}`} aria-hidden>{on && <Check size={16} />}</i></button></li>); })}</ul>
           : !err && <p className="none">No one to invite yet. People you share a private room or community with show here. For anyone else, send the link.</p>}

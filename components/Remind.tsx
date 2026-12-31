@@ -1,5 +1,6 @@
 "use client";
 /** The chapter a nudge opens, and the switches for nudges. Sending them is in Nudge.tsx. */
+import { Wait } from "./Wait";
 import { useEffect, useState } from "react";
 import { Sheet } from "./Rooms";
 import { Check, HandsPraying } from "./icons";
@@ -19,7 +20,7 @@ export function ReadSheet({ passage, tr, onClose, onDone }: { passage: string; t
   useEffect(() => { let live = true; getPassage(passage, tr).then((x) => live && setList(x), () => live && setList([])); return () => { live = false; }; }, [passage, tr]);
   return (
     <Sheet title={chapterName(passage)} onClose={onClose}>
-      {!list ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : !list.length ? <p className="none">This chapter couldn’t be loaded. Check your connection and open it again.</p> : <>
+      {!list ? <Wait /> : !list.length ? <p className="none">This chapter couldn’t be loaded. Check your connection and open it again.</p> : <>
         <div className="read">{list.map((v) => <p key={v.verse}><b>{v.verse}</b> {v.text}</p>)}</div>
         <button className="ss-primary" onClick={onDone}><Check size={20} /> I’ve read it</button></>}
     </Sheet>

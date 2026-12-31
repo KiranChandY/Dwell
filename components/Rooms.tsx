@@ -4,6 +4,8 @@
  * Honest wording throughout: people pray and read together here; the app never promises more than that.
  * Safety is enforced by the database (see lib/rooms.ts); this screen adds report, block, and the host's tools.
  */
+import { loadEarly } from "@/lib/activity";
+import { Wait, WaitCards } from "./Wait";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -124,6 +126,7 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
   onSettings: () => void; tr: Translation;
 }) {
   const { ready, signedIn, uid, me } = useMe();
+  useEffect(() => { if (uid) loadEarly(uid); }, [uid]);
   const [roomId, setRoomId] = useState<string | null>(null);
   const [mini, setMini] = useState(false);                           // in a room, but looking at the rest of the app
   const [joinCode, setJoinCode] = useState<string | null>(null);
@@ -163,7 +166,7 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
       <Sky />
       <main className="page door">
         <header className="top"><Logo />{ready && signedIn && <button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button>}</header>
-        {!ready ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : !signedIn ? <>
+        {!ready ? <WaitCards title /> : !signedIn ? <>
           <h1 className="say">{invited ? <>You’re invited <span className="em" aria-hidden>💌</span>{card && <><span> to </span>{card.name}<span>.</span></>}</> : <>Pray <span className="em" aria-hidden>🙏</span> and read the Bible <span className="em" aria-hidden>📖</span> together<span>, in live rooms with your church, small group or family.</span></>}</h1>
           {joinCode && !invited && <p className="card pad" role="status">{card ? `${card.name} isn’t taking new people right now. You can still look around Dwell.` : "This invite link doesn’t work any more. Ask for a new one, or look around Dwell."}</p>}
           <div className="deck">
@@ -252,7 +255,7 @@ function JoinSheet({ code, found, onClose, onIn }: { code?: string; /** a public
   if (reporting && p) return <ReportSheet room={p.id} t={{ kind: "room" }} onClose={() => setReporting(false)} onSent={() => { setReporting(false); setSent(true); }} />;
   return (
     <Sheet title={!p ? "Invite" : found ? `Public ${what}` : `Join a ${what}`} onClose={onClose}>
-      {p === undefined ? <div className="rm-empty"><span className="rm-dot-pulse" /></div>
+      {p === undefined ? <Wait />
         : p === null ? <p className="rm-muted">This invite link doesn’t work any more. Ask for a new one.</p>
         : (
           <>

@@ -1,5 +1,6 @@
 "use client";
 /** A community: a church, a small group or a family. Its live rooms, its prayer requests and its people. It has no voice or chat of its own. */
+import { Wait } from "./Wait";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Avatar, Sheet } from "./Rooms";
@@ -26,7 +27,7 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudg
   const no = useMemo(() => blocked(), [act, reporting]); // eslint-disable-line react-hooks/exhaustive-deps
   const back = <button className="round card-btn" onClick={onBack} aria-label="Back to communities"><ChevronLeft size={20} /></button>;
   if (R.gone) return <><header className="top">{back}</header><section className="card"><p className="none">You are no longer in this community.</p></section></>;
-  if (!room) return <><header className="top">{back}</header><div className="rm-empty"><span className="rm-dot-pulse" /></div></>;
+  if (!room) return <><header className="top">{back}</header><Wait /></>;
 
   const isHost = room.host === uid, name = (u: string | null) => (u === uid ? "You" : u ? R.people[u]?.name ?? "Someone" : "Anonymous");
   const tryDo = async (f: () => Promise<unknown>, ok: string) => { try { await f(); say(ok); R.refresh(); } catch (e) { say(why(e)); } };

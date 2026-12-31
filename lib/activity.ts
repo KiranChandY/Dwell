@@ -61,11 +61,15 @@ async function load(uid: string): Promise<Lately> {
 const publics = () => publicRooms(null, "").then((l) => { const no = blocked(); return l.filter((r) => !no.has(r.host)); });
 const busyIn = (l: PublicRoom[]) => l.filter((r) => r.here > 0 && !r.joined);
 const busyRooms = () => publics().then(busyIn);
+/** asked for as soon as we know who is signed in, so the first page isn't left waiting for it */
+let early: { uid: string; p: Promise<Lately> } | null = null;
+export function loadEarly(uid: string) { if (last?.uid === uid || early?.uid === uid || !supabase) return; const p = load(uid); p.catch(() => {}); early = { uid, p }; }
+const take = (uid: string) => { const p = early?.uid === uid ? early.p : load(uid); early = null; return p; };
 let last: { uid: string; d: Lately } | null = null; // shown at once when you come back from a room, then brought up to date
 export function useLately(uid: string) {
   const [d, set] = useState<Lately | null>(last?.uid === uid ? last.d : null);
   const [err, setErr] = useState("");
-  const refresh = useCallback(() => load(uid).then((x) => { last = { uid, d: x }; set(x); setErr(""); }, (e) => setErr(why(e))), [uid]);
+  const refresh = useCallback(() => take(uid).then((x) => { last = { uid, d: x }; set(x); setErr(""); }, (e) => setErr(why(e))), [uid]);
   useEffect(() => {
     refresh();
     const f = () => { if (document.visibilityState === "visible") refresh(); };

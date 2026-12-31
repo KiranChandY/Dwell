@@ -1,5 +1,6 @@
 "use client";
 /** Reports people have sent, and what to do about each one. Only the people who look after Dwell can load it. */
+import { Wait } from "./Wait";
 import { useCallback, useEffect, useState } from "react";
 import { Avatar, Sheet } from "./Rooms";
 import { REASONS } from "./Room";
@@ -31,7 +32,7 @@ export function Reports({ onClose }: { onClose: () => void }) {
     <Sheet title="Reports" onClose={onClose}>
       <div className="ss-seg"><button className={done ? "" : "on"} aria-pressed={!done} onClick={() => setDone(false)}>To read</button><button className={done ? "on" : ""} aria-pressed={done} onClick={() => setDone(true)}>Done</button></div>
       {err && <p className="rm-err" role="alert">{err}</p>}
-      {!list ? <div className="rm-empty"><span className="rm-dot-pulse" /></div> : <>
+      {!list ? <Wait /> : <>
         {!list.length && !err && <p className="none">{done ? "Reports you’ve dealt with show here for about six months." : "Nothing to read. New reports show here."}</p>}
         {list.map((r) => {
           const about = r.kind !== "room" && !r.target_is_me && (r.target_name || r.anonymous);
