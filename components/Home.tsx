@@ -123,7 +123,7 @@ function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCr
   const next = open.filter(later).sort((a, b) => later(a) - later(b))[0];
   const [kind, setKind] = useState<RoomKind | null>(null), [all, setAll] = useState(false), [pasting, setPasting] = useState(false);
   const asks = d.prayers.filter((p) => p.author !== uid && !d.prayed.has(p.id) && open.some((r) => r.id === p.room_id));
-  const mineToday = mine.filter((e) => e.t >= today).length, words = d.events.filter((e) => e.kind === "said" && e.t >= today).length;
+  const mineToday = mine.filter((e) => e.t >= today).length;
   const asked = d.invites[0], tg = d.together, person = (u: string) => d.people[u]?.name ?? "A friend";
   const card = tg?.cards.find((c) => !c.seen), flameAsk = tg?.flames.find((f) => f.state === "asked"), readAsk = tg?.reads.find((r) => !r.joined), flames = tg?.flames.filter((f) => f.state !== "asked" && d.people[f.other]) ?? [], reads = tg?.reads.filter((r) => r.joined) ?? [];
   const nudge = d.reminders[0], from = nudge ? [...new Set(d.reminders.filter((r) => r.kind === nudge.kind && r.passage === nudge.passage).map((r) => d.people[r.from_user]?.name ?? "A friend"))] : [];
@@ -148,8 +148,7 @@ function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCr
   const said: [string, string][] = [];
   const on = all_.filter((x) => x.here).length;
   if (on) said.push(["🏡", `${n(on, "room")} live`]);
-  if (mineToday) said.push(["🙏", `${on ? "you" : "You"} prayed for ${n(mineToday, "request")}`]); else if (asks.length) said.push(["🙏", `${n(asks.length, "request")} to pray for`]);
-  if (words && said.length < 2) said.push(["💬", n(words, "message")]);
+  if (mineToday) said.push(["🙏", `${on ? "you" : "You"} prayed for ${n(mineToday, "request")}`]); else if (asks.length) said.push(["🙏", `${n(asks.length, "request")} to pray for`]); else if (alone) said.push(["🙏", `${on ? "you" : "You"} prayed`]);
   if (!said.length) said.push(next && dayOf(later(next)) === today ? ["🕯️", `${next.name} at ${when(next.starts_at!)}`] : ["🌿", "quiet so far"]);
   return (
     <>
