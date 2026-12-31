@@ -19,7 +19,7 @@ const PRAYERS = [
   "Father, thank you for the people I love. Watch over them, and keep us close to you. Amen.",
 ];
 
-export function AloneSheet({ tr, onClose, onDone }: { tr: Translation; onClose: () => void; onDone: () => void }) {
+export function AloneSheet({ tr, prayed, onClose, onDone }: { tr: Translation; /** I have prayed it today, and am reading it again */ prayed?: boolean; onClose: () => void; onDone: () => void }) {
   const [ref] = useState(psalmRef), [prayer] = useState(() => PRAYERS[new Date().getDay()]);
   const [list, setList] = useState<Verse[] | null>(null);
   const [busy, setBusy] = useState(false), [err, setErr] = useState("");
@@ -31,7 +31,8 @@ export function AloneSheet({ tr, onClose, onDone }: { tr: Translation; onClose: 
         {list.length ? <div className="read">{list.map((v) => <p key={v.verse}><b>{v.verse}</b> {v.text}</p>)}</div> : <p className="none">The psalm couldn’t be loaded. You can still pray.</p>}
         <div className="alone"><strong><span className="em" aria-hidden>🙏</span> A prayer for today</strong><p>{prayer}</p></div>
         {err && <p className="rm-err" role="alert">{err}</p>}
-        <button className="ss-primary" disabled={busy} onClick={done}><HandsPraying size={20} /> I prayed</button></>}
+        {prayed ? <><p className="ss-note">You prayed this today 🔥</p><button className="ss-secondary" onClick={onClose}>Close</button></>
+          : <button className="ss-primary" disabled={busy} onClick={done}><HandsPraying size={20} /> I prayed</button>}</>}
     </Sheet>
   );
 }

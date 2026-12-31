@@ -18,7 +18,7 @@ export const WHAT: Record<Kind, { label: string; did: string; color: string }> =
   said: { label: "Messages", did: "Wrote", color: "var(--c-sky)" },
 };
 export const DAY = 864e5;
-export type Lately = { /** the days I prayed alone with the psalm */ alone: number[]; /** public communities and rooms I'm not in */ found: number; rooms: Room[]; members: Member[]; /** people I share a private room with; those only in public rooms are not listed as friends */ friends: Set<string>; people: Record<string, Person>; prayers: Prayer[]; prayed: Set<number>; /** nudges for me, not answered or put away yet */ reminders: Reminder[]; /** friends I nudged lately: when each can be nudged again */ resting: Record<string, number>; /** rooms friends have asked me into */ invites: Invite[]; /** waiting to be read; null unless I look after Dwell */ reports: number | null; /** who is in each room right now; null if that can't be told */ here: Record<string, string[]> | null; /** public rooms I'm not in that have people in them now */ busy: PublicRoom[]; /** open rooms in my communities, joined or not */ live: GroupRoom[]; events: Event[]; /** complete from here on */ since: number };
+export type Lately = { /** the days I prayed alone with the psalm */ alone: number[]; /** public communities and rooms I'm not in */ found: number; rooms: Room[]; members: Member[]; /** people I share a private room with; those only in public rooms are not listed as friends */ friends: Set<string>; people: Record<string, Person>; prayers: Prayer[]; prayed: Set<number>; /** when I prayed for each request */ prayedAt: Map<number, number>; /** nudges for me, not answered or put away yet */ reminders: Reminder[]; /** friends I nudged lately: when each can be nudged again */ resting: Record<string, number>; /** rooms friends have asked me into */ invites: Invite[]; /** waiting to be read; null unless I look after Dwell */ reports: number | null; /** who is in each room right now; null if that can't be told */ here: Record<string, string[]> | null; /** public rooms I'm not in that have people in them now */ busy: PublicRoom[]; /** open rooms in my communities, joined or not */ live: GroupRoom[]; events: Event[]; /** complete from here on */ since: number };
 const CAP = 1000; // the most rows one answer holds
 
 async function load(uid: string): Promise<Lately> {
@@ -55,7 +55,7 @@ async function load(uid: string): Promise<Lately> {
     rooms, members, friends: new Set(members.filter((m) => m.user_id !== uid && !open.has(m.room_id)).map((m) => m.user_id)), prayers, events, since: Math.max(Date.now() - 56 * DAY, ...cut),
     people: Object.fromEntries(((ppl.data ?? []) as Person[]).filter((p) => !no.has(p.user_id)).map((p) => [p.user_id, p])),
     reports, here, busy: busyIn(busy), found: busy.filter((r) => !r.joined).length, alone: ((alone.data ?? []) as { day: string }[]).map((x) => dayOf(new Date(`${x.day}T12:00`).getTime())), live, invites: inv.filter((i) => !no.has(i.from_user)), reminders: rem.filter((r) => !no.has(r.from_user)),
-    resting: rest, prayed: new Set(mine.map((p) => p.prayer_id)),
+    resting: rest, prayed: new Set(mine.map((p) => p.prayer_id)), prayedAt: new Map(mine.map((p) => [p.prayer_id, at(p)])),
   };
 }
 const publics = () => publicRooms(null, "").then((l) => { const no = blocked(); return l.filter((r) => !no.has(r.host)); });
