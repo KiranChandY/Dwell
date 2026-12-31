@@ -19,6 +19,8 @@ import { KIND_EM } from "./Discover";
 import { InviteBox } from "./Invite";
 import RoomSheet, { useNarrow, type Snap } from "./RoomSheet";
 import { useVoice, MAX_LIVE, REACTIONS } from "@/lib/voice";
+import { useAmen } from "@/lib/amen";
+import { AmenRing } from "./Amen";
 import { setReminders } from "@/lib/remind";
 import { booksOf, getPassage, savedPlace, savePlace, type Translation } from "@/lib/passage";
 import {
@@ -76,6 +78,8 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
     silenced: new Set([...blockedSet, ...R.members.filter((m) => m.muted).map((m) => m.user_id)]),
   }), [key, room?.host]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useVoice(id, uid, rules);
+  const round = Object.keys(V.present).filter((u) => rules.members.has(u) && !blockedSet.has(u)).sort();
+  const M = useAmen({ uid, here: round, rules, on: V.status === "on", away: !!mini, send: V.amenSend, listen: V.amenListen });
 
   // opening a room puts you in it, listening; when it ends, or you are removed, you are out
   const ready = !!room && !!myRow && !ended && !R.gone && !isGroup;
@@ -218,6 +222,7 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
           {room.kind !== "prayer" || room.passage || isHost ? <Pinned room={room} tr={tr} isHost={isHost} host={R.people[room.host]} onOpen={() => open("passage")} /> : null}
 
           {stage.length > 0 && <ul className="stage" aria-label="Speaking">{stage.map((u) => seat(u, true))}</ul>}
+          {V.status === "on" && V.canSpeak && round.length > 1 && <button className="card flame-row" onClick={M.start}><span className="row-pic em" aria-hidden>🙏</span><span><strong className="off">Amen together</strong><small>End a prayer as one</small></span><ChevronRight size={20} /></button>}
           {stage.length === 0 && !ended && <p className="none">No one is up to speak yet.</p>}
           {crowd.length > 0 && <><h2>Listening</h2><ul className="crowd">{crowd.map((u) => seat(u))}</ul></>}
           {away.length > 0 && <><h2>{ended ? "Who was in it" : "Not here now"}</h2><ul className="crowd away">{away.map((u) => seat(u))}</ul></>}
@@ -247,6 +252,7 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
         {picker && V.status === "on" && <div className="live-reacts glass" role="group" aria-label="Reactions">{REACTIONS.map((r, i) => <button key={r} className="em" onClick={() => { V.react(r); setPicker(false); }} aria-label={["Praying", "Love", "Praise", "Applause"][i]}>{r}</button>)}</div>}
       </footer>
 
+      {M.a && <AmenRing a={M.a} uid={uid} here={round} people={R.people} holding={M.holding} onHold={M.hold} onLeave={M.leave} />}
       {panel && narrow && <button className="live-veil" onClick={close} aria-label="Back to the room" />}
       {panel && (
         <RoomSheet tab={tab} snap={snap} setSnap={setSnap} onClose={close} top={

@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import type { AmenMsg } from "./amen";
 
 /** people in a live room at once: each speaker sends their voice to everyone, so phones set the limit */
 export const MAX_LIVE = 20;
@@ -57,6 +58,7 @@ export function useVoice(roomId: string, uid: string, rules: VoiceRules) {
   const asked = useRef(new Set<string>());                                // people I am about to ask to connect
   const fresh = useRef(false);
   const attempt = useRef(0);                                              // leaving while still joining cancels the join
+  const amenTo = useRef<((m: AmenMsg) => void) | null>(null);
   const metaRef = useRef(meta); metaRef.current = meta;
   const rule = useRef(rules); rule.current = rules;
   const on = status === "on";
@@ -215,6 +217,7 @@ export function useVoice(roomId: string, uid: string, rules: VoiceRules) {
           const p = payload as { from: string; r: Reaction };
           if (p && REACTIONS.includes(p.r) && rule.current.members.has(p.from) && !rule.current.silenced.has(p.from)) showReact(p.from, p.r);
         })
+        .on("broadcast", { event: "amen" }, ({ payload }) => amenTo.current?.(payload as AmenMsg))
         .on("broadcast", { event: "ctl" }, ({ payload }) => {
           const k = payload as Ctl;
           if (!k || k.from !== rule.current.host || k.from === uid || (k.to && k.to !== uid)) return;
@@ -255,6 +258,8 @@ export function useVoice(roomId: string, uid: string, rules: VoiceRules) {
   const setHand = useCallback((v: boolean) => setMeta((x) => ({ ...x, hand: v })), []);
   const hostSend = useCallback((kind: Ctl["kind"], to?: string) => { chan.current?.send({ type: "broadcast", event: "ctl", payload: { from: uid, kind, to } }); }, [uid]);
   const lastReact = useRef(0);
+  const amenSend = useCallback((m: AmenMsg) => { chan.current?.send({ type: "broadcast", event: "amen", payload: m }); }, []);
+  const amenListen = useCallback((f: (m: AmenMsg) => void) => { amenTo.current = f; }, []);
   const react = useCallback((r: Reaction) => {
     if (Date.now() - lastReact.current < 600) return;
     lastReact.current = Date.now();
@@ -305,5 +310,5 @@ export function useVoice(roomId: string, uid: string, rules: VoiceRules) {
   useEffect(() => () => leave(), [roomId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!notice) return; const t = window.setTimeout(() => setNotice(""), 5000); return () => window.clearTimeout(t); }, [notice]);
 
-  return { status, present: on ? { ...present, [uid]: meta } : present, talking, failed, meta, canSpeak, notice, needTap, reacts, join, leave, setMic, setHand, hostSend, react };
+  return { status, present: on ? { ...present, [uid]: meta } : present, talking, failed, meta, canSpeak, notice, needTap, reacts, join, leave, setMic, setHand, hostSend, react, amenSend, amenListen };
 }
