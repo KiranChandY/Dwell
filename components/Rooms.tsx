@@ -23,6 +23,7 @@ import RoomView, { ReportSheet } from "./Room";
 import { cleanLook, faceSrc, lookOf, PEOPLE, type Look } from "@/lib/avatar";
 import { BOOKS } from "@/lib/books.mjs";
 import { refLabel } from "@/lib/refs.mjs";
+import type { SetTr } from "./Bible";
 import type { Translation } from "@/lib/passage";
 import {
   KINDS, useMe, saveMe, createRoom, previewRoom, inviteCard, joinRoom, joinPublic, why, type Card as InviteCard,
@@ -121,9 +122,9 @@ export const ATLAS = process.env.NEXT_PUBLIC_ATLAS_URL || "https://bible-atlas-m
 const openAtlas = (ref: string) => { window.open(`${ATLAS}/#read/${ref}`, "_blank", "noopener"); };
 
 /* ───────────── the screen ───────────── */
-export default function Rooms({ code, clearCode, intent, clearIntent, onSettings, tr }: {
+export default function Rooms({ code, clearCode, intent, clearIntent, onSettings, tr, setTr }: {
   code: string | null; clearCode: () => void; intent?: "create" | "today" | "reports" | null; clearIntent?: () => void;
-  onSettings: () => void; tr: Translation;
+  onSettings: () => void; tr: Translation; setTr: SetTr;
 }) {
   const { ready, signedIn, uid, me } = useMe();
   useEffect(() => { if (uid) loadEarly(uid); }, [uid]);
@@ -151,8 +152,8 @@ export default function Rooms({ code, clearCode, intent, clearIntent, onSettings
 
   if (ready && signedIn && me && uid) return (
     <>
-      {(!roomId || mini) && <Home uid={uid} me={me} tr={tr} tab={tab} setTab={setTab} group={group} setGroup={(id) => (id ? openGroup(id) : setGroup(null))} onOpen={openRoom} onJoin={setJoinCode} onFind={setFound} onReports={() => setReports(true)} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />}
-      {roomId && <RoomView key={roomId} id={roomId} uid={uid} me={me} tr={tr} mini={mini} onMini={() => setMini(true)} onOpen={() => setMini(false)} onLeave={() => openRoom(null)} onFollow={openAtlas} onGroup={(g) => { setRoomId(null); openGroup(g); }} />}
+      {(!roomId || mini) && <Home uid={uid} me={me} tr={tr} setTr={setTr} tab={tab} setTab={setTab} group={group} setGroup={(id) => (id ? openGroup(id) : setGroup(null))} onOpen={openRoom} onJoin={setJoinCode} onFind={setFound} onReports={() => setReports(true)} onSettings={onSettings} create={intent === "create"} onCreateShown={clearIntent} />}
+      {roomId && <RoomView key={roomId} id={roomId} uid={uid} me={me} tr={tr} setTr={setTr} mini={mini} onMini={() => setMini(true)} onOpen={() => setMini(false)} onLeave={() => openRoom(null)} onFollow={openAtlas} onGroup={(g) => { setRoomId(null); openGroup(g); }} />}
       {joinCode && (
         <JoinSheet code={joinCode} onClose={() => { setJoinCode(null); clearCode(); }} onIn={(id, g) => { setJoinCode(null); clearCode(); enter(id, g); }} />
       )}

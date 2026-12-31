@@ -9,12 +9,14 @@ import { useAccount, signOut } from "@/lib/account";
 import { supabase } from "@/lib/supabase";
 import { useLight, type Light } from "@/lib/light";
 import { pushState, turnOn, turnOff, sendTest, whyN, type PushState } from "@/lib/notify";
-import { TRANSLATIONS, type Translation } from "@/lib/passage";
+import { TrSheet, type SetTr } from "./Bible";
+import { savedTranslation, type Translation } from "@/lib/passage";
 
-export default function Settings({ onClose, tr, setTr }: { onClose: () => void; tr: Translation; setTr: (t: Translation) => void }) {
+export default function Settings({ onClose, tr, setTr }: { onClose: () => void; tr: Translation; setTr: SetTr }) {
   const { me, uid } = useMe();
   const { light, setLight } = useLight();
   const a = useAccount();
+  const [translating, setTranslating] = useState(false);
   const [editing, setEditing] = useState(false);
   const [push, setPush] = useState<PushState | null>(null);
   const [msg, setMsg] = useState("");
@@ -48,6 +50,7 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
     "needs-install": "On iPhone and iPad, add Dwell to your Home Screen first (Share, then Add to Home Screen).",
     unsupported: "This browser can’t show notifications.",
   };
+  if (translating) return <TrSheet tr={tr} onClose={() => setTranslating(false)} onPick={(t) => { setTr(t); setTranslating(false); }} />;
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className="rm-menu">
@@ -55,10 +58,7 @@ export default function Settings({ onClose, tr, setTr }: { onClose: () => void; 
 
         <div className="dw-set">
           <span className="dw-set-k"><BookOpenText size={20} /><span><strong>Bible translation</strong><small>For the passage you read together</small></span></span>
-          <div className="ss-seg">
-            {(Object.keys(TRANSLATIONS) as Translation[]).map((t) => <button key={t} className={tr === t ? "on" : ""} onClick={() => setTr(t)}>{t.toUpperCase()}</button>)}
-          </div>
-          <small className="dw-set-note">{TRANSLATIONS[tr]}</small>
+          <button className="ss-secondary" onClick={() => setTranslating(true)}><span dir="auto">{savedTranslation().name}</span></button>
         </div>
 
         <div className="dw-set">

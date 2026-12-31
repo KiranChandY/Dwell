@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Rooms from "./Rooms";
 import Settings from "./Settings";
 import { useLightSync } from "@/lib/light";
-import { savedTranslation, saveTranslation, type Translation } from "@/lib/passage";
+import { savedTranslation, saveTranslation, type TrInfo } from "@/lib/passage";
 
 const codeFrom = (h: string) => /^#room\/([A-Za-z0-9]{8})$/.exec(h)?.[1]?.toUpperCase() ?? null;
 
@@ -13,9 +13,9 @@ export default function App() {
   const [intent, setIntent] = useState<"create" | "today" | "reports" | null>(null);
   const [settings, setSettings] = useState(false);
   useLightSync();
-  const [tr, setTrState] = useState<Translation>("web");
+  const [tr, setTrState] = useState("web");
   useEffect(() => {
-    setTrState(savedTranslation());
+    setTrState(savedTranslation().id);
     const read = () => {
       const h = location.hash;
       const c = codeFrom(h);
@@ -28,10 +28,10 @@ export default function App() {
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
   }, []);
-  const setTr = (t: Translation) => { setTrState(t); saveTranslation(t); };
+  const setTr = (t: TrInfo) => { saveTranslation(t); setTrState(t.id); };
   return (
     <>
-      <Rooms code={code} clearCode={() => setCode(null)} intent={intent} clearIntent={() => setIntent(null)} onSettings={() => setSettings(true)} tr={tr} />
+      <Rooms code={code} clearCode={() => setCode(null)} intent={intent} clearIntent={() => setIntent(null)} onSettings={() => setSettings(true)} tr={tr} setTr={setTr} />
       {settings && <Settings onClose={() => setSettings(false)} tr={tr} setTr={setTr} />}
     </>
   );

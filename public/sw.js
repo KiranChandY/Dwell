@@ -9,7 +9,7 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== location.origin || !url.pathname.startsWith("/bible/")) return;
+  if (url.origin !== location.origin || !(url.pathname.startsWith("/bible/") || /^\/scripture\/[^/]+\//.test(url.pathname))) return;
   e.respondWith(caches.open(BIBLE).then(async (c) => (await c.match(req)) || fetch(req).then((res) => { if (res.ok) c.put(req, res.clone()); return res; })));
 });
 self.addEventListener("push", (e) => {

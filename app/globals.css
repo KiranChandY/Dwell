@@ -255,8 +255,8 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0; fl
 .rm-banner { display: flex; align-items: center; gap: 8px; padding: 12px var(--s2); border-radius: var(--r2); background: var(--g3); font: var(--t-detail); } .rm-banner.warn { background: var(--bad-soft); color: var(--bad); }
 
 /* scripture leads: the verse is the largest thing on the panel */
-.rm-passage { display: grid; gap: var(--s3); padding: var(--s1); } .rm-passage header { display: grid; gap: 4px; } .rm-passage header small { display: flex; align-items: center; gap: 4px; color: var(--act-text); font-weight: 500; } .rm-passage header strong { font: var(--t-head); }
-.rm-verse { letter-spacing: -.02em; font: 400 24px/36px var(--scripture); animation: fadeIn .6s; } .rm-around { font: 400 16px/24px var(--scripture); color: var(--ink-2); } .rm-around b { font: 500 12px/16px var(--font); }
+.rm-passage { display: grid; gap: var(--s3); padding: var(--s1); } 
+
 .rm-passage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* chat */
 .rm-chat { display: grid; gap: var(--s2); align-content: space-between; } .rm-msgs > :last-child { scroll-margin-bottom: 80px; } .rm-side-scroll:has(.rm-chat) { align-content: stretch; } .rm-msgs { display: grid; gap: 4px; } .rm-msg { display: flex; align-items: flex-end; gap: 8px; margin-top: 12px; } .rm-msg.same { margin-top: 0; padding-left: 40px; } .rm-msg.mine { flex-direction: row-reverse; padding-left: 0; }
@@ -299,3 +299,16 @@ input[type="checkbox"] { width: 24px; height: 24px; min-height: 0; margin: 0; fl
 @keyframes lamp { from { opacity: .64; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01s !important; } }
 @media (prefers-reduced-transparency: reduce) { .glass { background: var(--card); } }
+
+/* ─── the Bible ─── */
+.bb { display: grid; gap: var(--s2); } @media (min-width: 900px) { .page > .bb { max-width: 720px; } }
+.bb-bar { position: sticky; top: 0; z-index: 3; display: grid; gap: 12px; margin: 0 -8px; padding: calc(var(--top) + 8px) 8px 8px; background: var(--page); } .bb-bar > div { display: flex; gap: 8px; } .bb-bar .chip { min-width: 0; } .bb-bar .chip:first-child { flex: 1; } .bb-bar .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .bb-bar .chip:last-child { max-width: 45%; } .bb-bar .chip svg { flex: none; }
+.rm-passage .bb-bar { top: -4px; padding-top: 8px; background: var(--card); } .rm-passage .bb-bar .chip { background: var(--g3); box-shadow: none; } .rm-passage .bb-bar > .rm-small-btn { justify-self: stretch; } .bb-bar header { display: flex; align-items: center; gap: 8px; min-height: 40px; } .bb-bar header > span { flex: 1; min-width: 0; } .bb-bar header small { display: block; color: var(--act-text); } .bb-bar header strong { display: block; font: var(--t-strong); } .bb-map { justify-self: start; }
+.bb-page { gap: var(--s2); } .rm-passage .bb-page { padding: 0; box-shadow: none; background: none; border: 0; border-radius: 0; }
+.read.tap { gap: 4px; margin: 0 -8px; } .read.tap > div { border-radius: 12px; } .read.tap > div > button { display: block; width: 100%; padding: 6px 8px; text-align: start; font: inherit; color: inherit; } .read.tap .on { background: var(--g3); } .read.tap .mark { scroll-margin-top: 136px; background: color-mix(in srgb, var(--gold) 26%, transparent); }
+.bb-do { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 8px 12px; }
+.bb-turn { display: flex; justify-content: space-between; gap: 8px; } .bb-turn button { min-width: 0; padding: 0 var(--s2); } .bb-turn button span { overflow: hidden; text-overflow: ellipsis; }
+.bb-books, .bb-ch { display: grid; gap: 8px; grid-template-columns: 1fr 1fr; } .bb-ch { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); } .bb-books button, .bb-ch button { min-height: 48px; padding: 8px 12px; border-radius: var(--r2); background: var(--g3); font: 500 14px/20px var(--font); text-align: start; overflow-wrap: anywhere; } .bb-ch button { text-align: center; padding: 0; } :is(.bb-books, .bb-ch) button.on { background: var(--act); color: var(--act-ink); }
+.find.in input { box-shadow: none; background: var(--g3); }
+.ask-of { margin: 0; padding-left: var(--s2); border-left: 3px solid var(--gold); font: 400 16px/24px var(--scripture); color: var(--ink-2); max-height: 144px; overflow-y: auto; }
+.ask-talk { display: grid; gap: 12px; } .ask-talk > div { white-space: pre-wrap; overflow-wrap: anywhere; } .ask-talk .q { justify-self: end; max-width: 85%; padding: 8px 16px; border-radius: 20px; background: var(--act); color: var(--act-ink); } .ask-talk .a { font: 400 16px/26px var(--font); }

@@ -13,13 +13,14 @@ import {
   HandsPraying, LockIcon, LockOpen, Prohibit, SignOut, ChatText, DoorOpen, SpeakerSlash, SpeakerHigh, CalendarBlank, MapTrifold, Send,
   Trash2, Flag, MoreHorizontal, ShareIos, Check, X, ChevronDown, ChevronLeft, ChevronRight, BookOpenText, Bell, Mic, MicOff, HandPalm, Headphones, Heart, Users,
 } from "./icons";
-import { Avatar, Sheet, label, typedRef, when } from "./Rooms";
+import { Avatar, Sheet, label, when } from "./Rooms";
+import { Reader, type SetTr } from "./Bible";
 import { KIND_EM } from "./Discover";
 import { InviteBox } from "./Invite";
 import RoomSheet, { useNarrow, type Snap } from "./RoomSheet";
 import { useVoice, MAX_LIVE, REACTIONS } from "@/lib/voice";
 import { setReminders } from "@/lib/remind";
-import { getPassage, type Verse, type Translation } from "@/lib/passage";
+import { booksOf, getPassage, savedPlace, savePlace, type Translation } from "@/lib/passage";
 import {
   KINDS, leaveRoom, setRoom, removeMember, muteMember, setSpeaker, roomHere, roomNotify, setRoomNotify, callRoom, endInGroup, makeGroup,
   sendMessage, removeMessage, addPrayer, removePrayer, setPrayed, report, blocked, block, useRoom, why,
@@ -33,8 +34,8 @@ export const REASONS: [string, string][] = [
 export type Target = { kind: "message"; m: Message } | { kind: "prayer"; p: Prayer } | { kind: "person"; uid: string } | { kind: "room" };
 type Tab = "passage" | "chat" | "prayer";
 
-export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeave, onFollow, onGroup }: {
-  id: string; uid: string; me: Person | null; tr: Translation;
+export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen, onLeave, onFollow, onGroup }: {
+  id: string; uid: string; me: Person | null; tr: Translation; setTr: SetTr;
   /** put away: only the small bar shows, and you are still in the room */
   mini: boolean;
   onMini: () => void; onOpen: () => void; onLeave: () => void; onFollow: (ref: string) => void;
@@ -256,7 +257,7 @@ export default function RoomView({ id, uid, me, tr, mini, onMini, onOpen, onLeav
             <button className="rm-panel-x round" onClick={close} aria-label="Close the panel"><X size={20} /></button>
           </div>
         }>
-          {tab === "passage" ? <Passage room={room} isHost={isHost} tr={tr} onFollow={() => room.passage && onFollow(room.passage)} say={say} />
+          {tab === "passage" ? <Passage room={room} isHost={isHost} tr={tr} setTr={setTr} onFollow={() => room.passage && onFollow(room.passage)} say={say} />
             : tab === "chat" ? <Chat R={R} uid={uid} me={me} room={room} blockedSet={blockedSet} name={name} onAct={setAct} say={say} />
             : <Prayers R={R} uid={uid} room={room} group={R.group?.name} blockedSet={blockedSet} name={name} onAct={setAct} say={say} />}
         </RoomSheet>
@@ -491,69 +492,33 @@ export function Prayers({ R, uid, room, group, blockedSet, name, onAct, say }: {
   );
 }
 
-/* ───────────── Bible study: the host steps through the passage, everyone follows ───────────── */
-function Passage(props: { room: Room; isHost: boolean; tr: Translation; onFollow: () => void; say: (s: string) => void }) {
-  const { room, isHost, say } = props;
-  const [typed, setTyped] = useState("");
-  if (room.passage) return <PassageOn {...props} />;
-  const pick = () => { const r = typedRef(typed); if (!r) { say("Try a reference like John 3:16"); return; } setRoom(room.id, { passage: r }).catch((e) => say(why(e))); };
-  return (
-    <section className="rm-passage">
-      <header><small><BookOpenText size={16} /> Read together</small><strong>No passage yet</strong></header>
-      {isHost && !room.ended ? (
-        <form className="rm-code" onSubmit={(e) => { e.preventDefault(); pick(); }}>
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="e.g. Psalm 23" aria-label="Passage" />
-          <button type="submit" disabled={!typed.trim()}>Start</button>
-        </form>
-      ) : <p className="rm-muted">When the host picks a passage, it shows here for everyone.</p>}
-    </section>
-  );
-}
-
-function PassageOn({ room, isHost, tr, onFollow, say }: { room: Room; isHost: boolean; tr: Translation; onFollow: () => void; say: (s: string) => void }) {
-  const [book, c, v] = (() => { const [b, cc, vv] = room.passage!.split("."); return [b, Number(cc), Number(vv || 1)] as const; })();
-  const [verses, setVerses] = useState<{ key: string; list: Verse[] } | null>(null);
-  const [picking, setPicking] = useState(false);
-  const [typed, setTyped] = useState("");
-  const key = `${tr}:${book}.${c}`;
-  useEffect(() => {
-    let live = true;
-    getPassage(`${book}.${c}`, tr).then((list) => live && setVerses({ key, list })).catch(() => live && setVerses({ key, list: [] }));
-    return () => { live = false; };
-  }, [book, c, tr, key]);
-  const list = verses?.key === key ? verses.list : null;
-  const cur = list?.find((x) => x.verse === v);
-  const last = list?.length ? list[list.length - 1].verse : 0;
-  const go = (ref: string) => setRoom(room.id, { passage: ref }).catch((e) => say(why(e)));
-  const step = (d: 1 | -1) => {
-    if (d === 1) go(v < last ? `${book}.${c}.${v + 1}` : `${book}.${c + 1}.1`);
-    else if (v > 1) go(`${book}.${c}.${v - 1}`);
-    else if (c > 1) go(`${book}.${c - 1}.1`);
+/* ───────────── Bible study: the host picks a verse and everyone sees it. Anyone can read around it on their own. ───────────── */
+function Passage({ room, isHost, tr, setTr, onFollow, say }: { room: Room; isHost: boolean; tr: Translation; setTr: SetTr; onFollow: () => void; say: (s: string) => void }) {
+  const on = room.passage, [book, c, v] = (() => { const [b, cc, vv] = (on ?? savedPlace()).split("."); return [b, Number(cc), Number(vv || 1)] as const; })(), there = `${book}.${c}`;
+  const [at, setAt] = useState(there), leads = isHost && !room.ended;
+  useEffect(() => { if (on) setAt(there); }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  const away = !on || at !== there;
+  const show = (ref: string) => setRoom(room.id, { passage: ref }).catch((e) => say(why(e)));
+  const step = async (d: 1 | -1) => {
+    if (d === -1 && v > 1) return show(`${there}.${v - 1}`);
+    const l = await getPassage(there, tr).catch(() => []), after = l.find((x) => x.verse > v);
+    if (d === 1 && after) return show(`${there}.${after.verse}`);
+    const books = await booksOf(tr).catch(() => []), n = books.find((b) => b.osis === book)?.chapters ?? c;
+    if (d === 1 ? c < n : c > 1) show(`${book}.${c + d}.1`); else say(d === 1 ? "That’s the end of the book" : "That’s the start of the book");
   };
-  const pick = () => { const r = typedRef(typed); if (!r) { say("Try a reference like John 3:16"); return; } setPicking(false); setTyped(""); go(r); };
   return (
-    <section className="rm-passage" aria-live="polite">
-      <header>
-        <small><BookOpenText size={16} /> {isHost ? "You are leading" : "Following the host"}</small>
-        <strong>{label(room.passage!)}</strong>
-      </header>
-      <p className="rm-verse">{list === null ? <span className="wait one"><i /></span> : cur ? cur.text : list.length === 0 ? "This chapter couldn’t be loaded." : "That verse isn’t in this chapter."}</p>
-      {list && cur && (v > 1 || v < last) && <p className="rm-around">{list.filter((x) => x.verse === v + 1).map((x) => <span key={x.verse}><b>{x.verse}</b> {x.text}</span>)}</p>}
-      <div className="rm-passage-actions">
-        {isHost && !room.ended && <>
-          <button className="round inner" onClick={() => step(-1)} disabled={v === 1 && c === 1} aria-label="Previous verse"><ChevronLeft size={20} /></button>
-          <button className="round inner" onClick={() => step(1)} disabled={!list?.length} aria-label="Next verse"><ChevronRight size={20} /></button>
-          <button className="rm-small-btn ghost" onClick={() => setPicking((x) => !x)}>Change passage</button>
-        </>}
-        <button className="rm-small-btn ghost" onClick={onFollow}><MapTrifold size={20} /> See it on the map</button>
-      </div>
-      {picking && (
-        <form className="rm-code" onSubmit={(e) => { e.preventDefault(); pick(); }}>
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="e.g. Acts 16:14" autoFocus aria-label="Passage" />
-          <button type="submit" disabled={!typed.trim()}>Go</button>
-        </form>
-      )}
+    <section className="rm-passage bb">
+      <Reader at={at} onAt={(r) => { setAt(r); if (!on) savePlace(r); }} tr={tr} setTr={setTr} mark={on && !away ? v : undefined}
+        extra={leads ? (x) => (away || x !== v) && <button className="rm-small-btn" onClick={() => show(`${at}.${x}`)}>Show everyone</button> : undefined}
+        head={<><header>
+          <span><small>{!on ? (leads ? "Choose what to read together" : "Read on your own until the host shares a passage") : room.ended ? "Read together" : isHost ? "Everyone sees" : "The host is on"}</small>
+            {on && <strong>{label(on)}</strong>}</span>
+          {leads && on && !away && <><button className="round inner" onClick={() => step(-1)} disabled={v === 1 && c === 1} aria-label="Previous verse"><ChevronLeft size={20} /></button>
+            <button className="round inner" onClick={() => step(1)} aria-label="Next verse"><ChevronRight size={20} /></button></>}
+          {on && away && <button className="rm-small-btn ghost" onClick={() => setAt(there)}>Go back there</button>}
+        </header>
+        {leads && away && <button className="rm-small-btn" onClick={() => show(`${at}.1`)}>Show everyone {label(at)}</button>}</>}
+        foot={on && !away && <button className="rm-small-btn ghost bb-map" onClick={onFollow}><MapTrifold size={20} /> See {label(on)} on the map</button>} />
     </section>
   );
 }
-

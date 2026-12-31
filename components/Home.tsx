@@ -1,13 +1,14 @@
 "use client";
-/** Home, once you are in: Today, Communities, Prayer, People and You, along a bar at the bottom. */
+/** Home, once you are in: Today, Communities, Bible, People and You, along a bar at the bottom. */
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Avatar, CreateSheet, Sheet, when } from "./Rooms";
 import { Discover, KIND_EM } from "./Discover";
 import { RoomCard, cardOf, inside, type CardOf } from "./RoomCard";
 import Community, { CreateGroupSheet, GROUP_EM } from "./Community";
-import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, Church, UserIcon, Users, ArrowUp, ArrowFewer, Search, Flag, type Icon } from "./icons";
+import { ChevronLeft, ChevronRight, Headphones, Flame, HandsPraying, HouseLine, Pencil, PlusIcon, SettingsIcon, Church, UserIcon, Users, ArrowUp, ArrowFewer, Search, Flag, BookOpenText,  type Icon } from "./icons";
 import { WaitCards } from "./Wait";
+import { BibleTab, type SetTr } from "./Bible";
 import { AloneSheet } from "./Alone";
 import { psalm, ReadSheet, RemindersSwitch } from "./Remind";
 import { Faces, NudgeIn, NudgeSheet } from "./Nudge";
@@ -17,8 +18,8 @@ import type { Translation } from "@/lib/passage";
 import { KINDS, joinInGroup, setPrayed, why, type Person, type Prayer, type PublicRoom, type Room, type RoomKind } from "@/lib/rooms";
 import { useLately, streak, dayOf, addDays, weekOf, ago, span, WHAT, DAY, type Event, type Kind, type Lately } from "@/lib/activity";
 
-export type HomeTab = "today" | "rooms" | "prayer" | "people" | "you";
-const TABS: [HomeTab, string, Icon][] = [["today", "Today", HouseLine], ["rooms", "Communities", Church], ["prayer", "Prayer", HandsPraying], ["people", "People", Users], ["you", "You", UserIcon]];
+export type HomeTab = "today" | "rooms" | "bible" | "people" | "you";
+const TABS: [HomeTab, string, Icon][] = [["today", "Today", HouseLine], ["rooms", "Communities", Church], ["bible", "Bible", BookOpenText], ["people", "People", Users], ["you", "You", UserIcon]];
 const KINDS_OF = Object.keys(WHAT) as Kind[];
 const n = (x: number, one: string, many = one + "s") => `${x} ${x === 1 ? one : many}`;
 const later = (r: Room) => (r.starts_at && new Date(r.starts_at).getTime() > Date.now() ? new Date(r.starts_at).getTime() : 0);
@@ -36,10 +37,10 @@ function Card({ title, icon, more, children, className = "" }: { title?: ReactNo
 }
 const Legend = ({ none }: { none?: boolean }) => <ul className="legend">{KINDS_OF.map((k) => <li key={k}><i style={{ background: WHAT[k].color }} />{WHAT[k].label}</li>)}{none && <li><i className="hatch" />Quiet</li>}</ul>;
 
-type P = { d: Lately; uid: string; me: Person; go: (t: HomeTab) => void; onOpen: (id: string) => void; /** into a room: one of mine, or one in a community of mine */ onEnter: (id: string) => void; onCreate: (first?: string) => void; onCreateGroup: () => void; onDiscover: () => void; /** today's psalm and prayer */ onAlone: () => void; pray: (p: Prayer) => void; friends: Person[]; onNudge: (who?: string) => void; onRead: (r: Reminder) => void; /** answers a nudge, or with null puts it away */ onAnswer: (r: Reminder, how: "back" | "prayed" | "did_read" | "join" | null) => void };
+type P = { d: Lately; uid: string; me: Person; go: (t: HomeTab) => void; onOpen: (id: string) => void; /** into a room: one of mine, or one in a community of mine */ onEnter: (id: string) => void; onCreate: (first?: string) => void; onCreateGroup: () => void; onDiscover: () => void; /** today's psalm and prayer */ onAlone: () => void; /** what people have asked prayer for */ onAsks: () => void; pray: (p: Prayer) => void; friends: Person[]; onNudge: (who?: string) => void; onRead: (r: Reminder) => void; /** answers a nudge, or with null puts it away */ onAnswer: (r: Reminder, how: "back" | "prayed" | "did_read" | "join" | null) => void };
 
-export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen: openRoom, onJoin, onFind, onReports, onSettings, create, onCreateShown }: {
-  uid: string; me: Person; tr: Translation; tab: HomeTab; setTab: (t: HomeTab) => void; /** the community being looked at */ group: string | null; setGroup: (id: string | null) => void; onOpen: (id: string) => void; onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; onReports: () => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void;
+export default function Home({ uid, me, tr, setTr, tab, setTab, group, setGroup, onOpen: openRoom, onJoin, onFind, onReports, onSettings, create, onCreateShown }: {
+  uid: string; me: Person; tr: Translation; setTr: SetTr; tab: HomeTab; setTab: (t: HomeTab) => void; /** the community being looked at */ group: string | null; setGroup: (id: string | null) => void; onOpen: (id: string) => void; onJoin: (code: string) => void; onFind: (r: PublicRoom) => void; onReports: () => void; onSettings: () => void; create?: boolean; onCreateShown?: () => void;
 }) {
   const { d, err, refresh } = useLately(uid);
   const [creating, setCreating] = useState<string | null>(create ? "invite" : null);
@@ -57,7 +58,7 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
     setBusy((s) => { const x = new Set(s); x.delete(p.id); return x; });
   };
   const [nudging, setNudging] = useState<{ who?: string } | null>(null);
-  const [alone, setAlone] = useState(false);
+  const [alone, setAlone] = useState(false), [asks, setAsks] = useState(false);
   const [reading, setReading] = useState<Reminder | null>(null);
   const [toast, setToast] = useState("");
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(""), 3600); return () => window.clearTimeout(t); }, [toast]);
@@ -80,18 +81,18 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
     openRoom(id);
   };
   const go = (t: HomeTab) => { setGroup(null); setTab(t); document.querySelector(".home")?.scrollTo(0, 0); };
-  const props = d && { d, uid, me, go, onOpen, onEnter, onCreate: (first?: string) => setCreating(first ?? "invite"), onCreateGroup: () => setFounding(true), onDiscover: () => { setFound(true); go("rooms"); }, onAlone: () => setAlone(true), pray, friends, onAnswer, onRead: setReading, onNudge: (who?: string) => setNudging({ who }) };
+  const props = d && { d, uid, me, go, onOpen, onEnter, onCreate: (first?: string) => setCreating(first ?? "invite"), onCreateGroup: () => setFounding(true), onDiscover: () => { setFound(true); go("rooms"); }, onAlone: () => setAlone(true), onAsks: () => setAsks(true), pray, friends, onAnswer, onRead: setReading, onNudge: (who?: string) => setNudging({ who }) };
   return (
     <div className="home has-tabs" aria-label="Dwell">
       {tab === "today" && <Sky />}
       <main className="page" key={tab}>
-        {(err || bad) && <p className="rm-err card pad" role="alert">{bad || err}</p>}
-        {!props ? !err && <>
+        {(err || bad) && tab !== "bible" && <p className="rm-err card pad" role="alert">{bad || err}</p>}
+        {tab === "bible" ? <BibleTab tr={tr} setTr={setTr} /> : !props ? !err && <>
           {tab === "today" && <header className="top"><button className="top-me" onClick={() => go("you")} aria-label="You"><Avatar p={me} size={48} /></button></header>}<WaitCards title /></>
           : group && tab === "rooms" ? <Community key={group} id={group} uid={uid} d={props.d} onBack={() => { setGroup(null); refresh(); }} onEnter={onEnter} onStart={() => setCreating(group)} onNudge={(who) => setNudging({ who })} />
           : tab === "today" ? <Today {...props} onFind={onFind} onJoin={onJoin} onNotNow={onNotNow} /> : tab === "rooms" ? <RoomsTab {...props} onJoin={onJoin} onFind={onFind} found={found} setFound={setFound} />
-          : tab === "prayer" ? <PrayerTab {...props} /> : tab === "people" ? <PeopleTab {...props} /> : <You {...props} onReports={onReports} onSettings={onSettings} />}
-        {!props && err && <button className="ss-secondary" onClick={onSettings}>Settings</button>}
+           : tab === "people" ? <PeopleTab {...props} /> : <You {...props} onReports={onReports} onSettings={onSettings} />}
+        {!props && err && tab !== "bible" && <button className="ss-secondary" onClick={onSettings}>Settings</button>}
       </main>
       <nav className="tabs glass" aria-label="Main">
         {TABS.map(([k, l, I]) => <button key={k} className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}><I size={24} fill={tab === k ? "currentColor" : undefined} /><small>{l}</small></button>)}
@@ -99,6 +100,7 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
       {nudging && d && <NudgeSheet people={friends} first={nudging.who} me={me} tr={tr} resting={d.resting} onClose={() => setNudging(null)} onSent={refresh} onRoom={(id) => { setNudging(null); openRoom(id); }} />}
       {reading && <ReadSheet passage={reading.passage!} tr={tr} onClose={() => setReading(null)} onDone={() => onAnswer(reading, "did_read")} />}
       {alone && <AloneSheet tr={tr} onClose={() => setAlone(false)} onDone={async () => { setAlone(false); setToast("You prayed today 🔥"); await refresh(); }} />}
+      {asks && props && <Sheet title="Prayer requests" onClose={() => setAsks(false)}><Asks {...props} onOpen={(id) => { setAsks(false); onOpen(id); }} /></Sheet>}
       {toast && createPortal(<div className="rm-toast high" role="status">{toast}</div>, document.body)}
       {creating && d && <CreateSheet me={me} groups={d.rooms.filter((r) => r.is_group && !r.ended)} first={creating} onClose={() => setCreating(null)} onMade={(r) => { setCreating(null); openRoom(r.id); }} />}
       {founding && <CreateGroupSheet onClose={() => setFounding(false)} onMade={(r) => { setFounding(false); setGroup(r.id); }} />}
@@ -107,7 +109,7 @@ export default function Home({ uid, me, tr, tab, setTab, group, setGroup, onOpen
 }
 
 /* ───────────── today ───────────── */
-function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCreate, onCreateGroup, onDiscover, onAlone, pray, friends, onNudge, onRead, onAnswer }: P & { onFind: (r: PublicRoom) => void; onJoin: (key: string) => void; onNotNow: (i: Invite) => void }) {
+function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCreate, onCreateGroup, onDiscover, onAlone, onAsks, pray, friends, onNudge, onRead, onAnswer }: P & { onFind: (r: PublicRoom) => void; onJoin: (key: string) => void; onNotNow: (i: Invite) => void }) {
   const today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid && e.kind === "prayed"), open = d.rooms.filter((r) => !r.ended), groups = open.filter((r) => r.is_group);
   const next = open.filter(later).sort((a, b) => later(a) - later(b))[0];
   const [kind, setKind] = useState<RoomKind | null>(null), [all, setAll] = useState(false), [pasting, setPasting] = useState(false);
@@ -166,7 +168,7 @@ function Today({ d, uid, me, go, onFind, onJoin, onNotNow, onOpen, onEnter, onCr
           <section className="ask">
             <span className="ask-em em" aria-hidden>🙏</span>
             <div><small>{asks[0].author ? d.people[asks[0].author]?.name ?? "Someone" : "Someone"} asks for prayer</small><p>{asks[0].body}</p></div>
-            <div className="ask-do"><button className="ask-yes" onClick={() => pray(asks[0])}>I prayed</button><button className="ask-no" onClick={() => go("prayer")}>See all</button></div>
+            <div className="ask-do"><button className="ask-yes" onClick={() => pray(asks[0])}>I prayed</button><button className="ask-no" onClick={onAsks}>See all</button></div>
           </section>
         )}
         {shown.filter((x) => !x.here).map(room)}
@@ -245,19 +247,13 @@ function RoomsTab({ d, onOpen, onCreate, onCreateGroup, onJoin, onFind, found, s
   );
 }
 
-/* ───────────── prayer ───────────── */
-function PrayerTab({ d, uid, onOpen, onAlone, pray }: P) {
-  const [show, setShow] = useState<"asks" | "week">("asks");
-  const open = new Set(d.rooms.filter((r) => !r.ended).map((r) => r.id)), roomName = (id: string) => d.rooms.find((r) => r.id === id)?.name ?? "";
-  const asks = d.prayers.filter((p) => open.has(p.room_id)), left = asks.filter((p) => p.author !== uid && !d.prayed.has(p.id)).length;
+/* ───────────── prayer requests ───────────── */
+const asksOf = (d: Lately) => { const open = new Set(d.rooms.filter((r) => !r.ended).map((r) => r.id)); return d.prayers.filter((p) => open.has(p.room_id)); };
+function Asks({ d, uid, onOpen, pray }: P) {
+  const asks = asksOf(d), roomName = (id: string) => d.rooms.find((r) => r.id === id)?.name ?? "";
+  if (!asks.length) return <p className="none">When someone in your communities or rooms asks for prayer, it shows here.</p>;
   return (
-    <>
-      <header className="top"><h1>Prayer</h1></header>
-      <div className="ss-seg"><button className={show === "asks" ? "on" : ""} aria-pressed={show === "asks"} onClick={() => setShow("asks")}>Requests</button><button className={show === "week" ? "on" : ""} aria-pressed={show === "week"} onClick={() => setShow("week")}>Your week</button></div>
-      {show === "week" ? <Week d={d} uid={uid} /> : <>
-        {asks.length > 0 && <p className="say small"><E>🙏</E>{n(asks.length, "request")} <span>shared with you,</span> <E>🌅</E>{left} <span>you haven’t prayed for yet.</span></p>}
         <div className="deck one">
-          {!asks.length && <section className="card now">{d.alone.includes(dayOf(Date.now())) ? <><strong className="big">You prayed today 🔥</strong><p>When someone in your communities or rooms asks for prayer, it shows here.</p><button className="link" onClick={onAlone}>Read {psalm()} again</button></> : <><strong className="big">Pray with {psalm()}</strong><p>When someone in your communities or rooms asks for prayer, it shows here. Until then, here is a psalm and a short prayer for today.</p><button className="ss-primary" onClick={onAlone}><HandsPraying size={20} /> Pray now</button></>}</section>}
           {asks.map((p) => (
             <section key={p.id} className="card request">
               <header>{p.author ? <Avatar p={d.people[p.author]} size={40} /> : <span className="rm-av anon" style={{ width: 40, height: 40 }}><HandsPraying size={20} /></span>}<span><strong>{p.author === uid ? "You" : p.author ? d.people[p.author]?.name ?? "Someone" : "Anonymous"}</strong><small>{ago(new Date(p.created_at).getTime())}</small></span></header>
@@ -267,8 +263,6 @@ function PrayerTab({ d, uid, onOpen, onAlone, pray }: P) {
             </section>
           ))}
         </div>
-      </>}
-    </>
   );
 }
 function Week({ d, uid }: { d: Lately; uid: string }) {
@@ -343,7 +337,7 @@ function PeopleTab({ d, uid, onOpen, onNudge, onCreateGroup }: P) {
 }
 
 /* ───────────── you ───────────── */
-function You({ d, uid, me, onAlone, onReports, onSettings }: P & { onReports: () => void; onSettings: () => void }) {
+function You({ d, uid, me, onAlone, onAsks, onReports, onSettings }: P & { onReports: () => void; onSettings: () => void }) {
   const s = streak(d, uid), today = dayOf(Date.now()), mine = d.events.filter((e) => e.who === uid);
   const c = (k: Kind) => mine.filter((e) => e.kind === k).length, groups = d.rooms.filter((r) => !r.ended && r.is_group);
   const met = new Set(d.members.map((m) => m.user_id).filter((u) => u !== uid)).size;
@@ -352,6 +346,8 @@ function You({ d, uid, me, onAlone, onReports, onSettings }: P & { onReports: ()
     ["Gathered", "Meet 5 people", "🤝", met, 5], ["Faithful", "Pray 7 days in a row", "🔥", s.best, 7], ["Intercessor", "Pray for 25 requests", "🌅", c("prayed"), 25],
   ];
   const got = badges.filter((b) => b[3] >= b[4]).length;
+  const [week, setWeek] = useState(false), asks = asksOf(d), left = asks.filter((p) => p.author !== uid && !d.prayed.has(p.id)).length;
+  if (week) return <><header className="top"><button className="round card-btn" onClick={() => setWeek(false)} aria-label="Back to You"><ChevronLeft size={20} /></button></header><Week d={d} uid={uid} /></>;
   return (
     <>
       <header className="top"><h1>You</h1><button className="round card-btn" onClick={onSettings} aria-label="Settings"><SettingsIcon size={20} /></button></header>
@@ -372,6 +368,10 @@ function You({ d, uid, me, onAlone, onReports, onSettings }: P & { onReports: ()
           <dl><div><dt>Current</dt><dd>{n(s.now, "day")}</dd></div><div><dt>Best</dt><dd>{n(s.best, "day")}</dd></div><div><dt>In all</dt><dd>{n(s.days.size, "day")}</dd></div></dl>
           {!s.days.has(today) && <button className="ss-secondary" onClick={onAlone}><HandsPraying size={20} /> Pray with {psalm()}</button>}
         </Card>
+        <Card className="wide links"><ul className="rows">
+          <li><button className="row" onClick={onAsks}><span className="row-pic em" aria-hidden>🙏</span><span className="row-main"><strong>Prayer requests</strong><small>{left ? `${left} to pray for` : asks.length ? "You’ve prayed for them all" : "None right now"}</small></span><ChevronRight size={20} /></button></li>
+          <li><button className="row" onClick={() => { setWeek(true); document.querySelector(".home")?.scrollTo(0, 0); }}><span className="row-pic k-quiet em" aria-hidden>🗓️</span><span className="row-main"><strong>Your week</strong><small>When you prayed, asked and wrote</small></span><ChevronRight size={20} /></button></li>
+        </ul></Card>
         <Card title="Badges" icon="🏅" more={<small>{got} of {badges.length}</small>}>
           <ul className="badges">{badges.map(([name, how, em, x, goal]) => (
             <li key={name} className={x >= goal ? "on" : ""}><Medal em={em} /><strong>{name}</strong><small>{x >= goal ? "Earned" : goal > 1 ? `${x} of ${goal}` : how}</small></li>))}</ul>

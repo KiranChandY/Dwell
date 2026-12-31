@@ -16,7 +16,9 @@ site, database and accounts.
 - **Reports**: the people who look after Dwell get a notification for each report and read it under You → Reports, then mark it as nothing wrong, remove what was written, remove the person from the room, end the room, or suspend the person. A report keeps its own copy of the words. To choose who can see it, add their user ID to `dw_keepers` in the database.
 - **Characters**: twenty-five drawn people to choose from as your picture.
 - **Prayer wall**: share a request (with or without your name) and see when someone has prayed. Requests disappear after 30 days.
-- **Read together**: the host steps through a passage (WEB or KJV) and it changes on every screen. "See it on the map" opens it in Bible Atlas.
+- **Bible**: every book, in the World English Bible and the King James Version (both come with the app) and about 1,500 more translations in over 1,100 languages. Those come from the [Free Use Bible API](https://bible.helloao.org) through `/scripture` on our own address (`next.config.mjs`, `lib/passage.ts`). Translations without a stated licence are left out, and each chapter names its translation and links to its licence.
+- **Read together**: the host shows everyone a verse and moves it on. Each person reads it in their own language, can read ahead on their own, and can go back to where the host is. "See it on the map" opens it in Bible Atlas.
+- **Ask about a verse** (off until it is switched on, because each answer costs money): an AI answers questions about a verse. Questions and answers are not kept, only how many were asked: 15 a day for each person and 200 a day for everyone (`dw_ask_take`).
 - **Voice**: up to 8 speakers and about 20 people live at once, sent directly between phones. Nothing is recorded. The host can turn microphones off, move someone back to listening, or mute them.
 - **Safety**: private by default, no private messages, no email addresses, links, phone numbers or money requests; hosts can mute, remove, lock and end; anyone can report or block.
 - **Notifications**: when the host says a room is starting.
@@ -37,6 +39,7 @@ Who may speak is kept in the database (`dw_set_speaker`) and followed by every p
    | Name | What |
    | --- | --- |
    | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the Supabase project |
+   | `NEXT_PUBLIC_ASK_ON` | optional: `1` shows "Ask about it". On Vercel it uses the AI Gateway with the project's own identity, so there is no key to add; elsewhere set `AI_GATEWAY_API_KEY` |
    | `NEXT_PUBLIC_SITE_URL`, `SITE_URL` | the site's own address |
    | `RESEND_API_KEY`, `EMAIL_FROM`, `SEND_EMAIL_HOOK_SECRET` | sign-in emails |
    | `CF_TURN_KEY_ID`, `CF_TURN_KEY_API_TOKEN` | optional: a voice relay for strict networks |
