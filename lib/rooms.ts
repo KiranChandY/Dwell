@@ -16,7 +16,9 @@ export const AVATARS = ["dove", "olive", "lamp", "fish", "anchor", "wheat", "mou
 export type AvatarKey = (typeof AVATARS)[number];
 export type Person = { user_id: string; name: string; avatar: AvatarKey; bio: string | null; look?: unknown };
 export type RoomKind = "prayer" | "study" | "quiet";
-export type Room = { id: string; code: string; name: string; kind: RoomKind; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string; /** anyone on Dwell can find and join it */ is_public?: boolean; about?: string | null; /** a community: lasts, holds people and prayer requests, has no voice or chat of its own */ is_group?: boolean; /** the community this room is in */ group_id?: string | null; /** closes by itself a while after everyone has left */ quick?: boolean };
+export type Who = "all" | "host";
+export type Fun = Who | "off";
+export type Room = { id: string; code: string; name: string; kind: RoomKind; host: string; starts_at: string | null; passage: string | null; locked: boolean; ended: boolean; created_at: string; /** reactions and Amen together: for everyone, only the host, or nobody */ fun?: Fun; /** who writes in the chat */ chat?: Who; /** listeners may ask to speak */ hands?: boolean; /** in a community: who may open rooms */ opens?: Who; /** anyone on Dwell can find and join it */ is_public?: boolean; about?: string | null; /** a community: lasts, holds people and prayer requests, has no voice or chat of its own */ is_group?: boolean; /** the community this room is in */ group_id?: string | null; /** closes by itself a while after everyone has left */ quick?: boolean };
 export type PublicRoom = { id: string; name: string; kind: RoomKind; about: string | null; host: string; host_name: string | null; host_avatar: AvatarKey | null; host_look: unknown; members: number; here: number; starts_at: string | null; joined: boolean; is_group?: boolean };
 /** an open room in one of my communities, joined or not */
 export type GroupRoom = { id: string; name: string; kind: RoomKind; group_id: string; host: string; locked: boolean; created_at: string; joined: boolean; here: string[] };
@@ -36,7 +38,7 @@ const db = () => { if (!supabase) throw new Error("Rooms are not available right
 /** the database's own message ("For everyone's safety, …") when it is one of ours; a plain one otherwise */
 export function why(e: unknown): string {
   const m = (e as { message?: string })?.message || "";
-  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak|report|account|look after|invite|line about|communit|nudge/i.test(m) ? m : "Something went wrong. Please try again.";
+  return /safety|profile|host|room|sign in|code|join|quickly|request|full|locked|ended|leave|mute|wait|time|future|year|everyone|minutes|remind|choose|character|speak|report|account|look after|invite|line about|communit|nudge|leader/i.test(m) ? m : "Something went wrong. Please try again.";
 }
 const must = <T,>(r: { data: T; error: unknown }) => { if (r.error) throw r.error; return r.data; };
 
@@ -122,6 +124,10 @@ export async function hereNow(): Promise<Record<string, string[]>> {
 export async function leaveRoom(id: string) { must(await db().rpc("dw_leave_room", { p_room: id })); }
 export async function setRoom(id: string, v: { passage?: string; locked?: boolean; ended?: boolean; name?: string }) {
   must(await db().rpc("dw_set_room", { p_room: id, p_passage: v.passage ?? null, p_locked: v.locked ?? null, p_ended: v.ended ?? null, p_name: v.name ?? null }));
+}
+/** what the people here may do; only the host, or the leader, can change it */
+export async function setRights(id: string, v: { fun?: Fun; chat?: Who; hands?: boolean; opens?: Who }) {
+  must(await db().rpc("dw_set_rights", { p_room: id, p_fun: v.fun ?? null, p_chat: v.chat ?? null, p_hands: v.hands ?? null, p_opens: v.opens ?? null }));
 }
 export async function roomNotify(id: string) { return !!must(await db().rpc("dw_room_notify", { p_room: id })); }
 export async function setRoomNotify(id: string, on: boolean) { must(await db().rpc("dw_set_room_notify", { p_room: id, p_on: on })); }

@@ -13,7 +13,7 @@ import { booksOf, getPassage, type Book, type Translation } from "@/lib/passage"
 import { why, type Person } from "@/lib/rooms";
 import { answerReading, cardDone, finishChapter, flame, localDay, sendCard, startReading, STYLES, type Reading, type SharedFlame, type Together, type VerseCard } from "@/lib/together";
 
-export type Open = { kind: "menu" } | { kind: "flame"; who?: string } | { kind: "read"; id: string } | { kind: "newread"; who?: string } | { kind: "send"; who?: string; ref?: string } | { kind: "card"; id: number } | { kind: "cards" };
+export type Open = { kind: "menu"; who?: string } | { kind: "flame"; who?: string } | { kind: "read"; id: string } | { kind: "newread"; who?: string } | { kind: "send"; who?: string; ref?: string } | { kind: "card"; id: number } | { kind: "cards" };
 export const bookName = (osis: string) => BOOKS.find((b) => b.osis === osis)?.name ?? osis;
 const n = (x: number, one: string) => `${x} ${one}${x === 1 ? "" : "s"}`;
 const list = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${names[0]}, ${names[1]} and ${names.length - 2} more`);
@@ -25,12 +25,11 @@ export function flameLine(f: SharedFlame, name: string) {
   return f.state === "waiting" ? `Waiting for ${name}` : me && them ? "You both prayed today" : me ? `${name} hasn’t prayed yet today` : them ? `${name} prayed. Your turn` : "Pray today to help it grow";
 }
 
-type Props = { open: Open; setOpen: (o: Open | null) => void; t: Together; uid: string; me: Person; friends: Person[]; tr: Translation; refresh: () => Promise<unknown>; say: (s: string) => void; onPray: () => void; onNudge: (who: string) => void };
+type Props = { open: Open; setOpen: (o: Open | null) => void; t: Together; uid: string; me: Person; friends: Person[]; tr: Translation; refresh: () => Promise<unknown>; say: (s: string) => void; onPray: () => void; onNudge: (who?: string) => void; /** who was nudged lately, and until when */ resting: Record<string, number> };
 export function TogetherSheets(p: Props) {
   const { open, setOpen, t, friends } = p, close = () => setOpen(null);
   const flameOf = (who: string) => t.flames.find((f) => f.other === who);
-  if (open.kind === "menu") return <Sheet title="Do something together" onClose={close}><ul className="rows">{([["🔥", "Keep a flame", "It grows on days you both pray", { kind: "flame" }], ["🗺️", "Read a book together", "Move along a path, chapter by chapter", { kind: "newread" }], ["💌", "Send a verse", "On a card, held by your character", { kind: "send" }]] as [string, string, string, Open][]).map(([em, a, b, to]) =>
-    <li key={a}><button className="row" onClick={() => setOpen(to)}><span className="row-pic em" aria-hidden>{em}</span><span className="row-main wrap"><strong>{a}</strong><small>{b}</small></span><ChevronRight size={20} /></button></li>)}</ul></Sheet>;
+  if (open.kind === "menu") return <FunMenu {...p} who={friends.find((x) => x.user_id === open.who)} onClose={close} />;
   if (open.kind === "flame" || open.kind === "send") {
     const who = friends.find((x) => x.user_id === open.who);
     if (!who) return <Sheet title={open.kind === "flame" ? "Keep a flame with" : "Send a verse to"} onClose={close}><Pick people={friends.filter((x) => open.kind === "send" || flameOf(x.user_id)?.state !== "lit")} onPick={(id) => setOpen({ ...open, who: id })} /></Sheet>;
@@ -41,6 +40,30 @@ export function TogetherSheets(p: Props) {
   if (open.kind === "card") { const c = t.cards.find((x) => x.id === open.id); return c ? <CardSheet {...p} c={c} onClose={close} /> : null; }
   return <Sheet title="Verse cards" onClose={close}>{t.cards.length ? <ul className="rows">{t.cards.map((c) => <li key={c.id}><button className="row" onClick={() => setOpen({ kind: "card", id: c.id })}><Avatar p={c.from} size={48} /><span className="row-main"><strong>{chapterName(c.ref)}</strong><small>{c.from.name} · {ago(new Date(c.created_at).getTime())}</small></span>{!c.seen && <span className="chip-new">New</span>}<ChevronRight size={16} /></button></li>)}</ul>
     : <p className="none">Verses your friends send you are kept here.</p>}</Sheet>;
+}
+
+/** everything friends do together, in one place: what is going on, then what to start */
+function FunMenu({ t, uid, who, friends, resting, setOpen, onNudge, onClose }: Props & { /** opened from one friend */ who?: Person; onClose: () => void }) {
+  const person = (id: string) => friends.find((x) => x.user_id === id), id = who?.user_id, rest = id ? resting[id] > Date.now() : false;
+  const flames = t.flames.filter((f) => person(f.other) && (f.state === "lit" || f.state === "waiting") && (!id || f.other === id)), reads = t.reads.filter((r) => r.joined && (!id || r.people.some((p) => p.user_id === id))), fresh = t.cards.filter((c) => !c.seen).length;
+  const going = flames.length + reads.length > 0;
+  const starts: [string, string, string, () => void][] = [
+    ["👋", "Nudge", rest ? `${who!.name} was nudged already` : "To pray, read or meet for 5 minutes", () => onNudge(id)],
+    ...(id && flames.length ? [] : [["🔥", "Keep a flame", "It grows on days you both pray", () => setOpen({ kind: "flame", who: id })] as [string, string, string, () => void]]),
+    ["🗺️", "Read a book together", "Move along a path, chapter by chapter", () => setOpen({ kind: "newread", who: id })],
+    ["💌", "Send a verse", "On a card, held by your character", () => setOpen({ kind: "send", who: id })],
+  ];
+  return (
+    <Sheet title={who ? `Fun with ${who.name}` : "Fun with friends"} onClose={onClose}>
+      {going && <ul className="rows tg-going" aria-label="Going on now">
+        {flames.map((f) => { const p = person(f.other)!; return <li key={f.other}><button className="row" onClick={() => setOpen({ kind: "flame", who: f.other })}><span className="tg-pic"><Avatar p={p} size={48} /><i className="em" aria-hidden>🔥</i></span><span className="row-main"><strong>{f.state === "lit" && f.days ? `${n(f.days, "day")} with ${p.name}` : `A flame with ${p.name}`}</strong><small>{flameLine(f, p.name)}</small></span><ChevronRight size={20} /></button></li>; })}
+        {reads.map((r) => { const others = r.people.filter((p) => p.user_id !== uid && p.joined), ahead = others.filter((p) => p.at > r.at); return <li key={r.id}><button className="row" onClick={() => setOpen({ kind: "read", id: r.id })}><span className="row-pic k-study em" aria-hidden>🗺️</span><span className="row-main"><strong>{bookName(r.book)}</strong><small>{r.at >= r.chapters ? "You finished 🎉" : !others.length ? "Waiting for others to join" : `Chapter ${r.at + 1} of ${r.chapters}${ahead.length ? ` · ${ahead.length === 1 ? ahead[0].name : `${ahead.length} friends`} ahead` : ""}`}</small></span><ChevronRight size={20} /></button></li>; })}
+      </ul>}
+      {going && <h3 className="tg-new">Start something</h3>}
+      <ul className="rows">{starts.map(([em, a, b, go]) => <li key={a}><button className="row" onClick={go}><span className="row-pic em" aria-hidden>{em}</span><span className="row-main wrap"><strong>{a}</strong><small>{b}</small></span><ChevronRight size={20} /></button></li>)}
+        {!id && t.cards.length > 0 && <li><button className="row" onClick={() => setOpen({ kind: "cards" })}><span className="row-pic k-study em" aria-hidden>📬</span><span className="row-main wrap"><strong>Your verse cards</strong><small>{n(t.cards.length, "card")} from friends</small></span>{fresh > 0 && <span className="chip-new">New</span>}<ChevronRight size={20} /></button></li>}</ul>
+    </Sheet>
+  );
 }
 
 function Pick({ people, on, onPick }: { people: Person[]; /** more than one can be chosen */ on?: string[]; onPick: (id: string) => void }) {

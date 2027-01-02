@@ -21,7 +21,9 @@ export const REACTIONS = ["🙏", "❤️", "🙌", "👏"] as const;
 export type Reaction = (typeof REACTIONS)[number];
 export type VoiceMeta = { mic: boolean; hand: boolean };
 export type VoiceStatus = "off" | "joining" | "on" | "full" | "unsupported" | "error";
-export type VoiceRules = { host: string | null; members: Set<string>; speakers: Set<string>; silenced: Set<string> };
+export type VoiceRules = { host: string | null; members: Set<string>; speakers: Set<string>; silenced: Set<string>; /** reactions and Amen together */ fun: "all" | "host" | "off" };
+/** may this person start some fun here? */
+export const mayPlay = (r: VoiceRules, u: string) => !r.silenced.has(u) && (r.fun === "all" || (r.fun === "host" && u === r.host));
 type Sig = { from: string; to: string; kind: "offer" | "answer" | "cand" | "want"; sdp?: string; cand?: RTCIceCandidateInit };
 type Ctl = { from: string; kind: "muteall" | "mute" | "lower"; to?: string };
 type Peer = { pc: RTCPeerConnection; audio: HTMLAudioElement; queue: RTCIceCandidateInit[]; tries: number; timer: number; src?: MediaStreamAudioSourceNode; an?: AnalyserNode };
@@ -215,7 +217,7 @@ export function useVoice(roomId: string, uid: string, rules: VoiceRules) {
       c.on("broadcast", { event: "sig" }, ({ payload }) => onSig(payload as Sig))
         .on("broadcast", { event: "react" }, ({ payload }) => {
           const p = payload as { from: string; r: Reaction };
-          if (p && REACTIONS.includes(p.r) && rule.current.members.has(p.from) && !rule.current.silenced.has(p.from)) showReact(p.from, p.r);
+          if (p && REACTIONS.includes(p.r) && rule.current.members.has(p.from) && mayPlay(rule.current, p.from)) showReact(p.from, p.r);
         })
         .on("broadcast", { event: "amen" }, ({ payload }) => amenTo.current?.(payload as AmenMsg))
         .on("broadcast", { event: "ctl" }, ({ payload }) => {
@@ -261,7 +263,7 @@ export function useVoice(roomId: string, uid: string, rules: VoiceRules) {
   const amenSend = useCallback((m: AmenMsg) => { chan.current?.send({ type: "broadcast", event: "amen", payload: m }); }, []);
   const amenListen = useCallback((f: (m: AmenMsg) => void) => { amenTo.current = f; }, []);
   const react = useCallback((r: Reaction) => {
-    if (Date.now() - lastReact.current < 600) return;
+    if (Date.now() - lastReact.current < 600 || !mayPlay(rule.current, uid)) return;
     lastReact.current = Date.now();
     chan.current?.send({ type: "broadcast", event: "react", payload: { from: uid, r } }); showReact(uid, r);
   }, [uid, showReact]);

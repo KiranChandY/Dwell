@@ -6,9 +6,10 @@ import { createPortal } from "react-dom";
 import { Avatar, Sheet } from "./Rooms";
 import { RoomCard, cardOf } from "./RoomCard";
 import { InviteBox } from "./Invite";
+import { RightsSheet } from "./Rights";
 import { Garden } from "./Garden";
 import { Prayers, ReportSheet, type Target } from "./Room";
-import { Bell, ChevronLeft, ChevronRight, DoorOpen, Flag, HandWaving, LockIcon, LockOpen, MoreHorizontal, PlusIcon, Prohibit, ShareIos, SignOut, Trash2 } from "./icons";
+import { Bell, ChevronLeft, ChevronRight, DoorOpen, Flag, HandWaving, LockIcon, LockOpen, MoreHorizontal, PlusIcon, Prohibit, ShareIos, SignOut, Trash2, Users } from "./icons";
 import type { Lately } from "@/lib/activity";
 import { setReminders } from "@/lib/remind";
 import { flame } from "@/lib/together";
@@ -21,9 +22,9 @@ const keptLooks = (): string[] => { try { const x = JSON.parse(localStorage.getI
 const keepLook = (k: string) => { const l = [...keptLooks(), k].slice(-50); try { localStorage.setItem(KEPT, JSON.stringify(l)); } catch { /* private mode */ } return l; };
 const people = (x: number) => `${x} ${x === 1 ? "person" : "people"}`;
 
-export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudge }: { id: string; uid: string; d: Lately; onBack: () => void; onEnter: (id: string) => void; onStart: () => void; onNudge: (who: string) => void }) {
+export default function Community({ id, uid, d, onBack, onEnter, onStart, onFun }: { id: string; uid: string; d: Lately; onBack: () => void; onEnter: (id: string) => void; onStart: () => void; onFun: (who: string) => void }) {
   const R = useRoom(id, uid), room = R.room;
-  const [sheet, setSheet] = useState<null | "share" | "menu">(null);
+  const [sheet, setSheet] = useState<null | "share" | "menu" | "rights">(null);
   const [act, setAct] = useState<Target | null>(null), [reporting, setReporting] = useState<Target | null>(null);
   const [all, setAll] = useState(false), [kept, setKept] = useState(keptLooks), [saving, setSaving] = useState(false);
   const [notify, setNotify] = useState<boolean | null>(null);
@@ -69,10 +70,10 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudg
         {!room.ended && <section className="grp-live" aria-label="Live rooms">
           {live.map((x) => <RoomCard key={x.id} x={x} onTap={() => onEnter(x.id)} />)}
           <div className="card">{!live.length && <p className="none">No one is in a room right now.</p>}
-            <button className="ss-primary" onClick={onStart}><PlusIcon size={20} /> Start a room</button>
-            <small>Everyone here can join it without an invite.</small></div>
+            {room.opens === "host" && !isHost ? <small>{name(room.host)} starts the rooms here. You can join them without an invite.</small>
+              : <><button className="ss-primary" onClick={onStart}><PlusIcon size={20} /> Start a room</button><small>Everyone here can join it without an invite.</small></>}</div>
         </section>}
-        {!room.ended && <Garden prayed={R.prayed} name={(u) => (no.has(u) ? null : u === uid ? "you" : R.people[u]?.name ?? null)} />}
+        {!room.ended && room.fun !== "off" && <Garden prayed={R.prayed} name={(u) => (no.has(u) ? null : u === uid ? "you" : R.people[u]?.name ?? null)} />}
         <section className="card"><header className="card-head"><h2><span className="em" aria-hidden>🙏</span>Prayer requests</h2></header>
           <Prayers R={R} uid={uid} room={room} blockedSet={no} name={(u) => name(u)} onAct={setAct} say={say} /></section>
         <section className="card"><header className="card-head"><h2><span className="em" aria-hidden>🤝</span>People</h2>{folk.length > 6 && <button className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? "Show fewer" : `See all ${folk.length}`}</button>}</header>
@@ -81,9 +82,11 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudg
       </div>
 
       {sheet === "share" && <Sheet title="Share the community" onClose={close}><InviteBox room={room} /></Sheet>}
+      {sheet === "rights" && <RightsSheet room={room} mine={isHost && !room.ended} onClose={close} onChanged={R.refresh} />}
       {sheet === "menu" && <Sheet title={room.name} onClose={close}><div className="rm-menu">
         {!room.ended && notify !== null && <label className="toggle rm-notify"><Bell size={20} /><span className="toggle-text"><strong>Notifications</strong><small>When someone opens a room here</small></span>
           <input type="checkbox" checked={notify} onChange={(e) => { const v = e.target.checked; setNotify(v); setRoomNotify(id, v).catch((er) => { setNotify(!v); say(why(er)); }); }} /><span className="switch" aria-hidden /></label>}
+        <button className="pf-row" onClick={() => setSheet("rights")}><Users size={20} /><span><strong>Who can do what</strong><small>{isHost ? "Starting rooms, and fun" : "What the leader and you can do here"}</small></span></button>
         {isHost && !room.ended && <>
           <button className="pf-row" onClick={() => { close(); tryDo(() => setRoom(id, { locked: !room.locked }), room.locked ? "Unlocked" : "Locked: no one new can join"); }}>{room.locked ? <LockOpen size={20} /> : <LockIcon size={20} />}<span><strong>{room.locked ? "Unlock the community" : "Lock the community"}</strong><small>{room.locked ? "Let new people join again" : "Stop anyone new from joining"}</small></span></button>
           <button className="pf-row danger" onClick={() => { if (confirm("Close this community for everyone? Its live rooms end too, and it can’t be opened again.")) { close(); tryDo(() => setRoom(id, { ended: true }), "Community closed"); } }}><DoorOpen size={20} /><span><strong>Close the community</strong><small>For everyone</small></span></button></>}
@@ -93,7 +96,7 @@ export default function Community({ id, uid, d, onBack, onEnter, onStart, onNudg
       {act && <Sheet title={act.kind === "person" ? name(who) : "Prayer request"} onClose={close}>
         {act.kind === "person" && <div className="live-who"><Avatar p={who ? R.people[who] : null} size={80} /><p>{who === room.host ? "Leader" : "Member"}{who && R.people[who]?.bio && <small>{R.people[who].bio}</small>}</p></div>}
         <div className="rm-menu">
-          {act.kind === "person" && who && d.friends.has(who) && <button className="pf-row" onClick={() => { close(); onNudge(who); }}><HandWaving size={20} /><span><strong>Nudge {name(who)}</strong><small>To pray, read or meet for 5 minutes</small></span></button>}
+          {act.kind === "person" && who && d.friends.has(who) && room.fun !== "off" && <button className="pf-row" onClick={() => { close(); onFun(who); }}><HandWaving size={20} /><span><strong>Fun with {name(who)}</strong><small>Nudge, flame, reading or a verse</small></span></button>}
           {act.kind === "prayer" && (mine || isHost) && <button className="pf-row danger" onClick={() => { const p = act.p.id; close(); tryDo(() => removePrayer(p), "Removed"); }}><Trash2 size={20} /><span><strong>{mine ? "Remove" : "Remove for everyone"}</strong>{!mine && <small>As leader</small>}</span></button>}
           {!mine && <button className="pf-row" onClick={() => { setReporting(act); close(); }}><Flag size={20} /><span><strong>Report</strong><small>Our team reviews every report</small></span></button>}
           {!mine && who && <button className="pf-row" onClick={() => { block(who); setReminders(who, false).catch(() => {}); flame(who, "stop").catch(() => {}); close(); say(`${name(who)} is blocked. You won’t hear them or see their messages.`); }}><Prohibit size={20} /><span><strong>Block {name(who)}</strong><small>Hide their voice, messages and requests on this device</small></span></button>}

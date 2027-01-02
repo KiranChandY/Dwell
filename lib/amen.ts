@@ -7,7 +7,7 @@
  * for ever: whoever said "Not now" or is elsewhere in the app isn't waited for, and after WAIT two people holding are enough.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { VoiceRules } from "./voice";
+import { mayPlay, type VoiceRules } from "./voice";
 
 export type AmenMsg = { from: string; id: string; kind: "start" | "hold" | "let" | "skip" | "done" | "end"; who?: string[] };
 export type Amen = { id: string; by: string; t: number; /** who is holding, and when we last heard so */ held: Record<string, number>; skip: Set<string>; /** who said it, once it is said */ said: string[] | null };
@@ -24,7 +24,7 @@ export function useAmen({ uid, here, rules, on, away, send, listen }: { uid: str
     const { rules: r } = env.current, x = now.current;
     if (!m?.from || typeof m.id !== "string" || !r.members.has(m.from) || r.silenced.has(m.from)) return;
     if (m.kind === "start") {
-      if (!r.speakers.has(m.from)) return;
+      if (!r.speakers.has(m.from) || !mayPlay(r, m.from)) return;
       // two started at the same moment: everyone keeps the same one
       if (x && !x.said && !(Date.now() - x.t < 3000 && m.from < x.by)) return;
       setHolding(false); put({ id: m.id, by: m.from, t: Date.now(), held: {}, skip: new Set(), said: null }); buzz(40);
@@ -42,7 +42,7 @@ export function useAmen({ uid, here, rules, on, away, send, listen }: { uid: str
   }), [listen, put]);
 
   const start = useCallback(() => {
-    if (now.current && !now.current.said) return;
+    if ((now.current && !now.current.said) || !mayPlay(env.current.rules, uid)) return;
     const id = `${uid.slice(0, 8)}-${Date.now()}`;
     put({ id, by: uid, t: Date.now(), held: {}, skip: new Set(), said: null }); send({ from: uid, id, kind: "start" });
   }, [uid, put, send]);

@@ -11,17 +11,18 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
   HandsPraying, LockIcon, LockOpen, Prohibit, SignOut, ChatText, DoorOpen, SpeakerSlash, SpeakerHigh, CalendarBlank, MapTrifold, Send,
-  Trash2, Flag, MoreHorizontal, ShareIos, Check, X, ChevronDown, ChevronLeft, ChevronRight, BookOpenText, Bell, Mic, MicOff, HandPalm, Headphones, Heart, Users,
+  Trash2, Flag, MoreHorizontal, ShareIos, Check, X, ChevronDown, ChevronLeft, ChevronRight, BookOpenText, Bell, Mic, MicOff, HandPalm, Headphones, Users,
 } from "./icons";
 import { Avatar, Sheet, label, when } from "./Rooms";
 import { Reader, type SetTr } from "./Bible";
 import { KIND_EM } from "./Discover";
 import { InviteBox } from "./Invite";
 import RoomSheet, { useNarrow, type Snap } from "./RoomSheet";
-import { useVoice, MAX_LIVE, REACTIONS } from "@/lib/voice";
+import { useVoice, mayPlay, MAX_LIVE, REACTIONS } from "@/lib/voice";
 import { useAmen } from "@/lib/amen";
 import { flame } from "@/lib/together";
 import { AmenRing } from "./Amen";
+import { RightsSheet } from "./Rights";
 import { setReminders } from "@/lib/remind";
 import { booksOf, getPassage, savedPlace, savePlace, type Translation } from "@/lib/passage";
 import {
@@ -52,7 +53,7 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
   const [snap, setSnap] = useState<Snap>("mid");
   const [menu, setMenu] = useState(false);
   const [invite, setInvite] = useState(false);
-  const [picker, setPicker] = useState(false);
+  const [fun, setFun] = useState(false), [rights, setRights] = useState(false);
   const [seen, setSeen] = useState(0);                              // chat read so far
   const [notifyOn, setNotifyOn] = useState<boolean | null>(null);
   const [act, setAct] = useState<Target | null>(null);
@@ -77,7 +78,8 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
     members: new Set(R.members.map((m) => m.user_id)),
     speakers: new Set(R.members.filter((m) => m.role === "host" || m.speaker).map((m) => m.user_id)),
     silenced: new Set([...blockedSet, ...R.members.filter((m) => m.muted).map((m) => m.user_id)]),
-  }), [key, room?.host]); // eslint-disable-line react-hooks/exhaustive-deps
+    fun: room?.fun ?? "all",
+  }), [key, room?.host, room?.fun]); // eslint-disable-line react-hooks/exhaustive-deps
   const V = useVoice(id, uid, rules);
   const round = Object.keys(V.present).filter((u) => rules.members.has(u) && !blockedSet.has(u)).sort();
   const M = useAmen({ uid, here: round, rules, on: V.status === "on", away: !!mini, send: V.amenSend, listen: V.amenListen });
@@ -101,6 +103,10 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
     if (was.current === true && !V.canSpeak) say(myRow?.muted ? "The host has muted you. You can still listen." : "You’re listening now.");
     was.current = V.canSpeak;
   }, [V.canSpeak, ready]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const mayAsk = isHost || room?.hands !== false, play = mayPlay(rules, uid);
+  useEffect(() => { if (!mayAsk && V.meta.hand) V.setHand(false); }, [mayAsk, V.meta.hand]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!play) setFun(false); }, [play]);
 
   // in a quick room the next person takes over when the host leaves
   const led = useRef<boolean | null>(null);
@@ -138,7 +144,7 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
   const order = [...R.members].sort((a, b) => Number(b.role === "host") - Number(a.role === "host") || a.joined_at.localeCompare(b.joined_at)).map((m) => m.user_id);
   const here = ended ? [] : order.filter((u) => hereNow.has(u)), away = order.filter((u) => ended || !hereNow.has(u));
   const stage = here.filter((u) => rules.speakers.has(u)), crowd = here.filter((u) => !rules.speakers.has(u));
-  const hands = isHost ? crowd.filter((u) => V.present[u]?.hand && !rules.silenced.has(u)) : [];
+  const hands = isHost && mayAsk ? crowd.filter((u) => V.present[u]?.hand && !rules.silenced.has(u)) : [];
   const unread = R.messages.some((m) => m.id > seen && m.user_id !== uid && !m.removed && !blockedSet.has(m.user_id));
   const latest = [...R.messages].reverse().find((m) => !m.removed && !blockedSet.has(m.user_id));
   const soon = !ended && room.starts_at && new Date(room.starts_at) > new Date() ? room.starts_at : null;
@@ -158,7 +164,7 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
           </button>
           {!ended && V.status === "on" && (V.canSpeak
             ? <button className={`round inner${V.meta.mic ? " mic-on" : ""}`} onClick={() => V.setMic(!V.meta.mic)} aria-label={V.meta.mic ? "Mute" : "Unmute"}>{V.meta.mic ? <Mic size={20} /> : <MicOff size={20} />}</button>
-            : !myRow?.muted && <button className={`round inner${V.meta.hand ? " hand-up" : ""}`} onClick={() => V.setHand(!V.meta.hand)} aria-pressed={V.meta.hand} aria-label={V.meta.hand ? "Lower your hand" : "Ask to speak"}><HandPalm size={20} /></button>)}
+            : !myRow?.muted && mayAsk && <button className={`round inner${V.meta.hand ? " hand-up" : ""}`} onClick={() => V.setHand(!V.meta.hand)} aria-pressed={V.meta.hand} aria-label={V.meta.hand ? "Lower your hand" : "Ask to speak"}><HandPalm size={20} /></button>)}
           <button className="round inner" onClick={onLeave} aria-label="Leave"><X size={20} /></button>
         </section>
         {toasts}
@@ -188,6 +194,7 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
     : V.status !== "on" ? <button className="ss-primary" disabled>Joining…</button>
     : myRow?.muted ? <button className="ss-secondary" disabled><MicOff size={20} /> Muted</button>
     : V.canSpeak ? <button className={V.meta.mic ? "ss-primary mic-on" : "ss-primary"} onClick={() => V.setMic(!V.meta.mic)} aria-pressed={V.meta.mic}>{V.meta.mic ? <><Mic size={20} /> Mute</> : <><MicOff size={20} /> Unmute</>}</button>
+    : !mayAsk ? <button className="ss-secondary" disabled><Headphones size={20} /> Listening</button>
     : <button className={V.meta.hand ? "ss-secondary hand-up" : "ss-primary"} onClick={() => V.setHand(!V.meta.hand)} aria-pressed={V.meta.hand}><HandPalm size={20} fill="currentColor" /> {V.meta.hand ? "Asked" : "Ask to speak"}</button>;
 
   const notes: ReactNode[] = [];
@@ -223,7 +230,6 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
           {room.kind !== "prayer" || room.passage || isHost ? <Pinned room={room} tr={tr} isHost={isHost} host={R.people[room.host]} onOpen={() => open("passage")} /> : null}
 
           {stage.length > 0 && <ul className="stage" aria-label="Speaking">{stage.map((u) => seat(u, true))}</ul>}
-          {V.status === "on" && V.canSpeak && round.length > 1 && <button className="card flame-row" onClick={M.start}><span className="row-pic em" aria-hidden>🙏</span><span><strong className="off">Amen together</strong><small>End a prayer as one</small></span><ChevronRight size={20} /></button>}
           {stage.length === 0 && !ended && <p className="none">No one is up to speak yet.</p>}
           {crowd.length > 0 && <><h2>Listening</h2><ul className="crowd">{crowd.map((u) => seat(u))}</ul></>}
           {away.length > 0 && <><h2>{ended ? "Who was in it" : "Not here now"}</h2><ul className="crowd away">{away.map((u) => seat(u))}</ul></>}
@@ -241,16 +247,15 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
         )}
         <button className="live-last" onClick={() => open("chat")}>
           {latest ? <><Avatar p={R.people[latest.user_id]} size={24} /><span><strong>{latest.user_id === uid ? "You" : name(latest.user_id)}</strong> {latest.body}</span></>
-            : <><ChatText size={20} /><span>{ended ? "No messages" : "Say hello"}</span></>}
+            : <><ChatText size={20} /><span>{ended || (room.chat === "host" && !isHost) ? "No messages yet" : "Say hello"}</span></>}
         </button>
         <div className="live-do">
           {!ended && main}
           <span className="gap" />
           <button className="round inner" onClick={() => open("prayer")} aria-label={`Prayer requests, ${R.prayers.length}`}><HandsPraying size={24} />{R.prayers.length > 0 && <b>{R.prayers.length > 99 ? "99+" : R.prayers.length}</b>}</button>
           <button className="round inner" onClick={() => open("chat")} aria-label={unread ? "Chat, new messages" : "Chat"}><ChatText size={24} />{unread && <i />}</button>
-          {!ended && V.status === "on" && <button className="live-react" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-label="React"><Avatar p={me} size={32} /><Heart size={24} /></button>}
+          {!ended && V.status === "on" && play && <button className="round inner em" onClick={() => setFun(true)} aria-haspopup="dialog" aria-label="Fun: reactions and Amen together">🎉</button>}
         </div>
-        {picker && V.status === "on" && <div className="live-reacts glass" role="group" aria-label="Reactions">{REACTIONS.map((r, i) => <button key={r} className="em" onClick={() => { V.react(r); setPicker(false); }} aria-label={["Praying", "Love", "Praise", "Applause"][i]}>{r}</button>)}</div>}
       </footer>
 
       {M.a && <AmenRing a={M.a} uid={uid} here={round} people={R.people} holding={M.holding} onHold={M.hold} onLeave={M.leave} />}
@@ -270,6 +275,14 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
         </RoomSheet>
       )}
 
+      {fun && V.status === "on" && play && (
+        <Sheet title="Fun" onClose={() => setFun(false)}>
+          <div className="fun-reacts" role="group" aria-label="Reactions">{REACTIONS.map((r, i) => { const l = ["Praying", "Love", "Praise", "Applause"][i]; return <button key={r} onClick={() => { V.react(r); setFun(false); }}><span className="em" aria-hidden>{r}</span>{l}</button>; })}</div>
+          <ul className="rows"><li><button className="row" disabled={!V.canSpeak || round.length < 2} onClick={() => { setFun(false); M.start(); }}><span className="row-pic em" aria-hidden>🙏</span><span className="row-main wrap"><strong>Amen together</strong><small>{!V.canSpeak ? "Someone who can speak starts it, and you join in" : round.length < 2 ? "For when someone else is here" : "Everyone holds a button to end a prayer as one"}</small></span>{V.canSpeak && round.length > 1 && <ChevronRight size={20} />}</button></li></ul>
+          {isHost && <button className="link" onClick={() => { setFun(false); setRights(true); }}>Choose who can use these</button>}
+        </Sheet>
+      )}
+      {rights && <RightsSheet room={room} mine={isHost && !ended} onClose={() => setRights(false)} onChanged={R.refresh} />}
       {invite && <Sheet title="Share the room" onClose={() => setInvite(false)}><InviteBox room={room} /></Sheet>}
 
       {menu && (
@@ -283,6 +296,7 @@ export default function RoomView({ id, uid, me, tr, setTr, mini, onMini, onOpen,
                 <span className="switch" aria-hidden />
               </label>
             )}
+            <button className="pf-row" onClick={() => { setMenu(false); setRights(true); }}><Users size={20} /><span><strong>Who can do what</strong><small>{isHost ? "Fun, chat and asking to speak" : "What the host and you can do here"}</small></span></button>
             {isHost && !ended && <>
               {!room.quick && <button className="pf-row" onClick={() => { setMenu(false); tryDo(() => callRoom(room.id), "Sent to everyone who has notifications on"); }}>
                 <Bell size={20} /><span><strong>Let everyone know we’re starting</strong><small>A notification to the people in this room</small></span></button>}
@@ -415,7 +429,7 @@ function Chat({ R, uid, me, room, blockedSet, name, onAct, say }: {
   };
   return (
     <section className="rm-chat">
-      {shown.length === 0 ? <p className="rm-muted">No messages yet. Say hello, or share what you are reading.</p> : (
+      {shown.length === 0 ? <p className="rm-muted">{room.chat === "host" && room.host !== uid ? "No messages yet." : "No messages yet. Say hello, or share what you are reading."}</p> : (
         <div className="rm-msgs">
           {shown.map((m, i) => {
             const prev = shown[i - 1];
@@ -435,7 +449,7 @@ function Chat({ R, uid, me, room, blockedSet, name, onAct, say }: {
           <div ref={end} />
         </div>
       )}
-      {!room.ended && me && (
+      {!room.ended && room.chat === "host" && room.host !== uid ? <p className="ss-note">Only the host can write here. You can read along.</p> : !room.ended && me && (
         <form className="rm-compose" onSubmit={(e) => { e.preventDefault(); send(); }}>
           <input value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="Write a message" aria-label="Message" />
           <button type="submit" disabled={!text.trim() || busy} aria-label="Send"><Send size={20} /></button>
